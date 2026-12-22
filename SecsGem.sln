@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SecsGem.SelfTest", "SecsGem
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SecsGem.Simulator", "SecsGem.Simulator\SecsGem.Simulator.csproj", "{DF65B064-A8E5-4E49-B681-C5C76FD3F7F3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SecsGem.Tests", "SecsGem.Tests\SecsGem.Tests.csproj", "{838FE875-CAFB-46F5-B492-F494D374A15E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,6 +29,10 @@ Global
 		{DF65B064-A8E5-4E49-B681-C5C76FD3F7F3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DF65B064-A8E5-4E49-B681-C5C76FD3F7F3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DF65B064-A8E5-4E49-B681-C5C76FD3F7F3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{838FE875-CAFB-46F5-B492-F494D374A15E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{838FE875-CAFB-46F5-B492-F494D374A15E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{838FE875-CAFB-46F5-B492-F494D374A15E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{838FE875-CAFB-46F5-B492-F494D374A15E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

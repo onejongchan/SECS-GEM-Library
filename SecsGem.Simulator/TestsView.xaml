@@ -1,0 +1,55 @@
+<UserControl x:Class="SecsGem.Simulator.TestsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SecsGem.Simulator">
+    <DockPanel Margin="10">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" LastChildFill="False">
+            <Button x:Name="RunAllButton" Content="전체 실행" Padding="16,4" Click="RunAll_Click"
+                    IsEnabled="{Binding IsIdle, RelativeSource={RelativeSource AncestorType=local:TestsView}}" />
+            <TextBlock x:Name="SummaryText" Margin="16,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="Gray"
+                       Text="기능을 고친 뒤 [전체 실행]으로 기존 기능이 그대로인지 확인합니다. 섹션 앞의 ▶는 그 섹션만 실행합니다." />
+        </DockPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1*" MinWidth="250" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="1*" MinWidth="250" />
+            </Grid.ColumnDefinitions>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="SectionList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Expander IsExpanded="{Binding IsExpanded}" Margin="0,0,0,4">
+                                <Expander.Header>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="▶" ToolTip="이 섹션만 실행" Padding="6,0" Margin="0,0,8,0" Click="RunSection_Click"
+                                                IsEnabled="{Binding IsIdle, RelativeSource={RelativeSource AncestorType=local:TestsView}}" />
+                                        <TextBlock Text="{Binding Icon}" Foreground="{Binding Brush}" Width="18" FontWeight="Bold" />
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Summary}" Foreground="Gray" Margin="10,0,0,0" />
+                                    </StackPanel>
+                                </Expander.Header>
+                                <ItemsControl ItemsSource="{Binding Checks}" Margin="46,2,0,6">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Icon}" Foreground="{Binding Brush}" Width="18" />
+                                                <TextBlock Text="{Binding Name}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
+            <DockPanel Grid.Column="2">
+                <TextBlock DockPanel.Dock="Top" Text="실행 로그 (콘솔 셀프 테스트와 같은 내용)" Margin="0,0,0,4" />
+                <TextBox x:Name="TestLogBox" FontFamily="Consolas" IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SecsGem\SecsGem.csproj" />
+    <ProjectReference Include="..\SecsGem.Tests\SecsGem.Tests.csproj" />
   </ItemGroup>
 
 </Project>

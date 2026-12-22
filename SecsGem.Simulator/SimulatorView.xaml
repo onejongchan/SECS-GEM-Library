@@ -1,0 +1,53 @@
+<UserControl x:Class="SecsGem.Simulator.SimulatorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="10">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" LastChildFill="False">
+            <StackPanel x:Name="SettingsPanel" Orientation="Horizontal">
+                <TextBlock Text="역할" Margin="0,0,6,0" VerticalAlignment="Center" />
+                <RadioButton x:Name="HostRadio" Content="Host" GroupName="Role" IsChecked="True" VerticalAlignment="Center" />
+                <RadioButton x:Name="EquipmentRadio" Content="Equipment" GroupName="Role" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <TextBlock Text="모드" Margin="20,0,6,0" VerticalAlignment="Center" />
+                <RadioButton x:Name="ActiveRadio" Content="Active" GroupName="Mode" IsChecked="True" VerticalAlignment="Center" />
+                <RadioButton x:Name="PassiveRadio" Content="Passive" GroupName="Mode" Margin="8,0,0,0" VerticalAlignment="Center" />
+                <TextBlock Text="IP" Margin="20,0,6,0" VerticalAlignment="Center" />
+                <TextBox x:Name="IpBox" Width="110" Text="127.0.0.1" VerticalContentAlignment="Center"
+                         ToolTip="Active: 접속할 상대 IP / Passive: 접속을 받을 내 IP (0.0.0.0 = 모든 네트워크)" />
+                <TextBlock Text="Port" Margin="12,0,6,0" VerticalAlignment="Center" />
+                <TextBox x:Name="PortBox" Width="55" Text="5000" VerticalContentAlignment="Center" />
+                <TextBlock Text="Device ID" Margin="12,0,6,0" VerticalAlignment="Center" />
+                <TextBox x:Name="DeviceIdBox" Width="45" Text="0" VerticalContentAlignment="Center" />
+            </StackPanel>
+            <Button x:Name="StartButton" Content="시작" Width="64" Margin="20,0,0,0" Click="Start_Click" />
+            <Button x:Name="StopButton" Content="정지" Width="64" Margin="6,0,0,0" Click="Stop_Click" IsEnabled="False" />
+            <Border x:Name="StateBadge" DockPanel.Dock="Right" Background="Gray" CornerRadius="3" Padding="10,3">
+                <TextBlock x:Name="StateText" Text="NotConnected" Foreground="White" FontWeight="SemiBold" />
+            </Border>
+        </DockPanel>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" MinWidth="200" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="3*" MinWidth="200" />
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="보낼 메시지 (SML)" Margin="0,0,0,4" />
+                <DockPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                    <Button x:Name="SendButton" DockPanel.Dock="Right" Content="보내기" Padding="16,4" Click="Send_Click" IsEnabled="False" />
+                    <TextBlock x:Name="AwaitingText" Foreground="DarkOrange" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                </DockPanel>
+                <TextBox x:Name="SendBox" FontFamily="Consolas" AcceptsReturn="True" Text="S1F1 W."
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+            </DockPanel>
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
+            <DockPanel Grid.Column="2">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                    <Button DockPanel.Dock="Right" Content="지우기" Padding="8,0" Click="Clear_Click" />
+                    <TextBlock Text="로그" />
+                </DockPanel>
+                <TextBox x:Name="LogBox" FontFamily="Consolas" IsReadOnly="True" IsReadOnlyCaretVisible="True"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

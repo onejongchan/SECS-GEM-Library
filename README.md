@@ -11,8 +11,15 @@ SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러
 | 폴더 | 내용 |
 |---|---|
 | `SecsGem/` | 라이브러리 (의존성: log4net 3.3.1) |
-| `SecsGem.SelfTest/` | 셀프테스트 콘솔 — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속 |
-| `SecsGem.Simulator/` | WPF 시뮬레이터 — Host나 Equipment 역할로 접속해 SML로 메시지를 주고받는다 |
+| `SecsGem.Tests/` | 회귀 테스트 검사 모음(`SelfTest.cs`) — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속 |
+| `SecsGem.SelfTest/` | 회귀 테스트 콘솔 실행기 — 실패가 있으면 종료 코드 1 |
+| `SecsGem.Simulator/` | WPF 시뮬레이터 — **회귀 테스트** 탭(같은 검사를 화면으로)과 **시뮬레이터** 탭(Host·Equipment 역할로 SML 메시지 주고받기) |
+
+## 개발 흐름
+
+1. **기능을 고쳤으면** 회귀 테스트로 기존 기능이 그대로인지 확인한다: 시뮬레이터의 회귀 테스트 탭에서 **전체 실행**, 또는 콘솔에서 `dotnet run --project SecsGem.SelfTest`.
+2. **기능을 새로 넣었으면** 시뮬레이터 탭에서 실제로 메시지를 주고받으며 눈으로 확인한다.
+3. 확인한 새 기능은 `SecsGem.Tests/SelfTest.cs`에 검사로 남긴다. 그다음부터는 1번이 그 기능도 지켜 준다.
 
 ## 사용법
 
@@ -65,6 +72,8 @@ S1F3 W
 dotnet run --project SecsGem.Simulator
 ```
 
+창에는 탭이 두 개 있다: **회귀 테스트**(아래 [회귀 테스트](#회귀-테스트) 참고)와 **시뮬레이터**. 아래는 시뮬레이터 탭 사용법이다.
+
 1. 역할(Host/Equipment), 모드(Active/Passive), IP, Port, Device ID를 고르고 **시작**. 보통 Host는 Active, Equipment는 Passive다. Passive의 IP는 접속을 받을 내 IP다(`0.0.0.0` = 모든 네트워크).
 2. 보낼 메시지 창에 SML을 쓰고 **보내기**. W-bit 메시지는 회신을 T3까지 기다린다.
 3. 로그 창에는 라이브러리 로그가 그대로 나온다: 연결 상태, 주고받은 메시지의 SML(SEND/RECV, 같은 SystemBytes끼리 짝), 오류.
@@ -82,13 +91,33 @@ dotnet run --project SecsGem.Simulator
 
 PC 한 대에서 시험하려면 시뮬레이터를 두 개 띄워서 하나는 Equipment·Passive, 하나는 Host·Active로 같은 Port에서 시작한다.
 
-## 셀프테스트
+## 회귀 테스트
 
 ```powershell
 dotnet run --project SecsGem.SelfTest
 ```
 
-모두 통과하면 `ALL PASSED`를 출력하고 종료 코드 0으로 끝난다.
+- 검사는 `SecsGem.Tests/SelfTest.cs` 한 곳에 있다. 콘솔 실행기와 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다.
+- 콘솔은 모두 통과하면 `ALL PASSED`와 종료 코드 0, 실패가 있으면 `N FAILED`와 종료 코드 1로 끝난다.
+- 회귀 테스트 탭은 **전체 실행**이나 섹션 앞의 **▶**(그 섹션만)로 돌린다. 끝나면 통과한 섹션은 접히고 실패한 섹션은 펼쳐져 ✘ 표시된 검사가 보인다. 오른쪽 실행 로그는 콘솔 출력과 같다.
+- 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다. 검사는 빈 포트를 쓰고, 검사가 만든 연결의 로그는 회귀 테스트 탭에만 나온다.
+- 섹션끼리는 독립이다. 한 섹션이 1분을 넘기거나 예상 못 한 예외를 던지면 실패 하나로 보고하고 다음 섹션으로 넘어간다.
+- HSMS 바이트 검사는 라이브러리 인코더를 쓰지 않고 손으로 만든 SEMI E37 프레임과 비교한다. 같은 코드끼리만 통신시키면 양쪽이 똑같이 틀려도 통과하기 때문이다.
+
+검사 추가: 기존 섹션이면 그 메서드에 `Check(...)` 한 줄, 새 섹션이면 `Checks`에 메서드를 만들고 `SelfTest.All`에 한 줄을 넣는다. 콘솔과 회귀 테스트 탭 양쪽에 바로 나온다.
+
+```csharp
+// SelfTest.All에 한 줄
+new("S2F41 remote command", c => c.RemoteCommand()),
+
+// Checks 클래스에 메서드 (연결 만들기는 Loopback 섹션 참고)
+public async Task RemoteCommand()
+{
+    var reply = await host.SendAsync(new SecsMessage(2, 41, true, Item.L(Item.A("START"), Item.L())));
+    Check(reply?.Name == "S2F42", "S2F41 W -> S2F42");                               // Check(조건, 검사 이름)
+    Throws<FormatException>(() => SecsMessage.Parse("S2F41 <X>"), "rejects bad SML"); // 그 예외가 나야 통과
+}
+```
 
 ## 포함하지 않은 것
 

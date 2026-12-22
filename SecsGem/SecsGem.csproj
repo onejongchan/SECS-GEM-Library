@@ -8,7 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="log4net" Version="3.3.1" />
-    <InternalsVisibleTo Include="SecsGem.SelfTest" />
+    <InternalsVisibleTo Include="SecsGem.Tests" />
   </ItemGroup>
 
 </Project>
