@@ -2,7 +2,7 @@
 
 SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러리 (.NET 7).
 
-- **SECS-II (SEMI E5)**: 아이템·메시지 인코딩/디코딩, 로그용 SML 출력
+- **SECS-II (SEMI E5)**: 아이템·메시지 인코딩/디코딩, SML 텍스트 쓰기와 읽기(`Item.Parse`, `SecsMessage.Parse`)
 - **HSMS-SS (SEMI E37.1)**: Active/Passive 접속, Select·Linktest·Separate·Reject, T3/T5/T6/T7/T8 타이머, 자동 재접속
 - **설비 쪽 오류 보고**: `IsEquipment = true`면 S9F1(모르는 Device ID)·S9F7(깨진 데이터)·S9F9(T3 초과)를 자동으로 보낸다
 
@@ -11,7 +11,8 @@ SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러
 | 폴더 | 내용 |
 |---|---|
 | `SecsGem/` | 라이브러리 (의존성: log4net 3.3.1) |
-| `SecsGem.SelfTest/` | 셀프테스트 콘솔 — 코덱, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속 |
+| `SecsGem.SelfTest/` | 셀프테스트 콘솔 — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속 |
+| `SecsGem.Simulator/` | WPF 시뮬레이터 — Host나 Equipment 역할로 접속해 SML로 메시지를 주고받는다 |
 
 ## 사용법
 
@@ -40,6 +41,47 @@ uint value = reply!.Item![0].GetValue<uint>(); // U2/U4 등 포맷이 달라도 
 - T3 초과는 `TimeoutException`, 미연결·끊김·거절은 `SecsException`.
 - 로그는 log4net 로거 `SecsGem.HsmsConnection`. 주고받은 메시지의 SML은 DEBUG 레벨.
 
+## SML 텍스트
+
+`ToString()`이 쓴 SML은 `Item.Parse`·`SecsMessage.Parse`로 그대로 되돌아온다. 시뮬레이터의 보낼 메시지 창도 같은 문법이다.
+
+```text
+S1F3 W
+<L [2]
+  <U4 1001>
+  <A "LOT01">
+>.
+```
+
+- 메시지: `S1F3`(Stream 0~127, Function 0~255), W-bit면 `W`. 본문 아이템은 없어도 되고, 끝의 `.`은 생략할 수 있다.
+- 포맷 이름은 대소문자를 가리지 않는다: `L B BOOLEAN A J I1 I2 I4 I8 U1 U2 U4 U8 F4 F8`. `[n]`은 생략할 수 있고, 쓰면 실제 개수와 맞아야 한다.
+- 숫자는 10진수나 `0x` 16진수(`<I1 0xFF>`는 -1), 실수는 `1.5`, `-1e3`. BOOLEAN은 `T F TRUE FALSE 0 1`.
+- A/J는 `"따옴표"` 문자열과 `0x0D` 같은 문자 코드를 이어 쓴다: `<A "line1" 0x0D 0x0A "line2">`. 1글자가 1바이트라서 한글은 바이트 코드로 쓴다.
+- 틀리면 `FormatException`이고, 메시지에 줄·칸 번호가 들어 있다.
+
+## 시뮬레이터
+
+```powershell
+dotnet run --project SecsGem.Simulator
+```
+
+1. 역할(Host/Equipment), 모드(Active/Passive), IP, Port, Device ID를 고르고 **시작**. 보통 Host는 Active, Equipment는 Passive다. Passive의 IP는 접속을 받을 내 IP다(`0.0.0.0` = 모든 네트워크).
+2. 보낼 메시지 창에 SML을 쓰고 **보내기**. W-bit 메시지는 회신을 T3까지 기다린다.
+3. 로그 창에는 라이브러리 로그가 그대로 나온다: 연결 상태, 주고받은 메시지의 SML(SEND/RECV, 같은 SystemBytes끼리 짝), 오류.
+
+받은 W-bit 메시지 중 아래는 자동으로 회신한다.
+
+| 받은 메시지 | 역할 | 자동 회신 |
+|---|---|---|
+| S1F1 Are You There | 둘 다 | S1F2 — Equipment는 `<L <A "SIMULATOR"> <A "1.0">>`, Host는 `<L>` |
+| S1F13 Establish Communications | 둘 다 | S1F14 — COMMACK 0 |
+| S5F1 Alarm Report | Host | S5F2 — ACKC5 0 |
+| S6F11 Event Report | Host | S6F12 — ACKC6 0 |
+
+그 밖의 W-bit 메시지는 화면에 "회신 대기"로 표시된다. 같은 Stream의 Function+1 메시지(또는 거절용 F0)를 써서 보내면 그 메시지의 회신으로 간다. 상대의 T3 안에 보내야 하고, 기다리는 메시지는 마지막 1건뿐이다.
+
+PC 한 대에서 시험하려면 시뮬레이터를 두 개 띄워서 하나는 Equipment·Passive, 하나는 Host·Active로 같은 Port에서 시작한다.
+
 ## 셀프테스트
 
 ```powershell
@@ -50,4 +92,4 @@ dotnet run --project SecsGem.SelfTest
 
 ## 포함하지 않은 것
 
-GEM 상태 모델(S1F13 통신 상태, Online/Offline 제어 상태, 이벤트·알람 리포트 관리), SML 텍스트 파서, SECS-I(RS-232), HSMS-GS.
+GEM 상태 모델(S1F13 통신 상태, Online/Offline 제어 상태, 이벤트·알람 리포트 관리), SECS-I(RS-232), HSMS-GS.
