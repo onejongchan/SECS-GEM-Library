@@ -1,0 +1,7 @@
+namespace SecsGem;
+
+/// <summary>SECS-II 데이터 오류, 미연결·연결 끊김, 상대의 거절(Reject) 같은 프로토콜 오류. T3 초과는 <see cref="TimeoutException"/>.</summary>
+public sealed class SecsException : Exception
+{
+    public SecsException(string message, Exception? innerException = null) : base(message, innerException) { }
+}
