@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<!-- PDF 만들기 (PowerShell, 저장소 폴더에서):
+& "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --no-pdf-header-footer --user-data-dir="$env:TEMP\edge-pdf" --print-to-pdf="$PWD\docs\SecsGem-Library.pdf" "$PWD\docs\SecsGem-Library.html"
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>SecsGem 라이브러리 정리 — 구성과 회귀 검사 212개</title>
+<style>
+@page {
+  size: A4;
+  margin: 14mm 13mm 15mm 13mm;
+  @bottom-center { content: counter(page) " / " counter(pages); font-family: "Malgun Gothic", sans-serif; font-size: 7.5pt; color: #8a94a3; }
+  @top-right { content: "SecsGem 라이브러리 정리"; font-family: "Malgun Gothic", sans-serif; font-size: 7pt; color: #a5aebb; }
+}
+@page :first { @top-right { content: none; } }
+* { box-sizing: border-box; }
+html { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; font-size: 9pt; line-height: 1.55; color: #1e2329; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; }
+a { color: inherit; text-decoration: none; }
+.kicker { font-size: 8.5pt; font-weight: 700; letter-spacing: 1.5pt; color: #2b6cb0; }
+h1 { font-size: 24pt; line-height: 1.25; margin: 3pt 0; color: #102a43; letter-spacing: -0.5pt; }
+.subtitle { font-size: 12pt; color: #486581; margin-bottom: 10pt; }
+table.meta { border-top: 1.6pt solid #102a43; border-bottom: 0.6pt solid #bcccdc; margin-bottom: 10pt; font-size: 8.6pt; }
+table.meta th, table.meta td { border: none; background: none; padding: 3.5pt 6pt 3.5pt 0; vertical-align: top; }
+table.meta th { color: #486581; width: 14%; font-weight: 700; }
+.toc { background: #f5f8fb; border: 0.6pt solid #d9e2ec; border-radius: 3pt; padding: 6pt 12pt 5pt; margin-bottom: 11pt; }
+.toc .title { font-weight: 700; color: #102a43; margin-bottom: 3pt; }
+.toc ol { margin: 0; padding-left: 16pt; }
+.toc li { margin: 1.5pt 0; }
+.toc .d { color: #627d98; font-size: 8.2pt; }
+h2 { font-size: 15pt; color: #102a43; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 1.2pt solid #102a43; break-after: avoid; }
+h2.page { break-before: page; }
+h3 { font-size: 11pt; color: #1f4e79; margin: 13pt 0 5pt; break-after: avoid; }
+h4 { font-size: 9.4pt; color: #243b53; margin: 9pt 0 4pt; break-after: avoid; }
+p { margin: 0 0 6pt; }
+ul, ol { margin: 0 0 6pt; padding-left: 15pt; }
+li { margin: 1.5pt 0; }
+code { font-family: Consolas, "Malgun Gothic", monospace; font-size: 8.2pt; background: #f0f4f8; border-radius: 2pt; padding: 0 2pt; }
+pre { font-family: Consolas, "Malgun Gothic", monospace; font-size: 7.9pt; line-height: 1.42; background: #f5f7fa; border: 0.5pt solid #d9e2ec; border-left: 2.4pt solid #2b6cb0; padding: 5pt 8pt; margin: 0 0 7pt; white-space: pre-wrap; break-inside: avoid; }
+table { width: 100%; border-collapse: collapse; margin: 0 0 8pt; font-size: 8.1pt; line-height: 1.42; }
+thead { display: table-header-group; }
+th { background: #e8eef5; color: #102a43; text-align: left; font-weight: 700; border: 0.5pt solid #bcccdc; padding: 3pt 4pt; vertical-align: bottom; }
+td { border: 0.5pt solid #d3dce6; padding: 2.4pt 4pt; vertical-align: top; }
+tr { break-inside: avoid; }
+td code, th code { font-size: 7.6pt; padding: 0 1pt; }
+.r { text-align: right; }
+td.n { color: #829ab1; text-align: right; width: 18pt; }
+td.name { font-family: Consolas, "Malgun Gothic", monospace; font-size: 7.6pt; color: #0b4f3c; word-break: break-word; }
+td.sml { font-family: Consolas, "Malgun Gothic", monospace; font-size: 7.3pt; word-break: break-word; }
+tr.group { break-after: avoid; }
+tr.group td { background: #f0f4f8; color: #1f4e79; font-weight: 700; font-size: 8pt; }
+h3.newpage { break-before: page; margin-top: 0; }
+table.kv th { width: 17%; background: #f0f4f8; vertical-align: top; }
+.note { font-size: 8.2pt; color: #5c4813; background: #fdf8e8; border-left: 2.4pt solid #d69e2e; padding: 4pt 8pt; margin: 0 0 8pt; }
+.small { font-size: 8.2pt; color: #52606d; }
+figure { margin: 6pt 0 4pt; break-inside: avoid; }
+figure svg { display: block; width: 86%; margin: 0 auto; }
+figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt; }
+.stats { display: flex; gap: 5pt; margin: 4pt 0 10pt; }
+.stat { flex: 1; border: 0.6pt solid #d9e2ec; border-radius: 3pt; padding: 5pt 4pt; text-align: center; background: #fbfcfd; }
+.stat .v { font-size: 15pt; font-weight: 700; color: #102a43; line-height: 1.2; }
+.stat .k { font-size: 7.2pt; color: #627d98; line-height: 1.3; }
+.stat.total { background: #102a43; border-color: #102a43; }
+.stat.total .v, .stat.total .k { color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="kicker">SECS-GEM_LIBRARY</div>
+<h1>SecsGem 라이브러리 정리</h1>
+<div class="subtitle">프로젝트 구성과 회귀 검사(시뮬레이션) 212개 항목</div>
+<table class="meta">
+<tr><th>작성일</th><td>2026-12-22 (C2·JIS-8 문자열 포맷 추가 반영)</td></tr>
+<tr><th>표준</th><td>SEMI E5 (SECS-II), SEMI E37.1 (HSMS-SS), SEMI E30 (GEM), SEMI E39 (S14 Object Services)</td></tr>
+<tr><th>검사 결과</th><td><code>dotnet run --project SecsGem.SelfTest</code> → 7개 섹션 212개 모두 PASS, <code>ALL PASSED</code> (종료 코드 0)</td></tr>
+</table>
+
+<nav class="toc">
+<div class="title">목차</div>
+<ol>
+<li><a href="#s1">한눈에 보기</a></li>
+<li><a href="#s2">솔루션 구성</a> <span class="d">— 프로젝트 5개와 파일</span></li>
+<li><a href="#s3">라이브러리 SecsGem</a> <span class="d">— 공개 API, 아이템 포맷, 문자열, 메시지·SML, HSMS 연결, 예외·로그</span></li>
+<li><a href="#s4">시험용 GEM 시뮬레이션</a> <span class="d">— 표준 메시지 46개, 가상 장비, 가상 호스트</span></li>
+<li><a href="#s5">실행 프로그램</a> <span class="d">— SelfTest, Simulator, SECS-GEM_Host·Client</span></li>
+<li><a href="#s6">회귀 검사 212개</a> <span class="d">— 7개 섹션의 검사 하나하나: 보내는 것과 통과 조건</span></li>
+<li><a href="#s7">개발 흐름과 검사 추가</a></li>
+<li><a href="#s8">포함하지 않은 것</a></li>
+</ol>
+</nav>
+
+<h2 id="s1">1. 한눈에 보기</h2>
+<p>SecsGem은 SECS/GEM <b>Host 프로그램</b>과 <b>Equipment(Client) 프로그램</b>이 같이 쓰는 C# 통신 라이브러리다. 메시지를 만들고 읽는 <b>SECS-II</b>(SEMI E5)와 TCP/IP로 주고받는 <b>HSMS-SS</b>(SEMI E37.1)를 맡는다. GEM 상태 모델(통신·제어·공정 상태, 이벤트·알람 리포트)은 각 프로그램이 이 라이브러리 위에 만든다.</p>
+<table class="kv">
+<tr><th>SECS-II</th><td>E5의 모든 포맷(L, B, BOOLEAN, A, J, C2, I1~I8, U1~U8, F4, F8) 인코딩·디코딩, SML 텍스트 쓰기(<code>ToString</code>)와 읽기(<code>Item.Parse</code>, <code>SecsMessage.Parse</code>)</td></tr>
+<tr><th>HSMS-SS</th><td>Active/Passive 접속, Select·Linktest·Separate·Reject, T3·T5·T6·T7·T8 타이머, 자동 재접속</td></tr>
+<tr><th>설비 쪽 오류 보고</th><td><code>IsEquipment = true</code>면 S9F1(모르는 Device ID)·S9F7(깨진 데이터)·S9F9(T3 초과)를 자동으로 보낸다</td></tr>
+<tr><th>환경</th><td>.NET 7 (라이브러리 net7.0, WPF 프로그램 net7.0-windows), C# 11. 라이브러리의 외부 패키지는 log4net 3.3.1 하나</td></tr>
+<tr><th>쓰는 곳</th><td>SECS-GEM_Host(호스트, Active), SECS-GEM_Client(설비, Passive), SecsGem.Simulator, 회귀 검사</td></tr>
+<tr><th>검증</th><td>회귀 검사 7개 섹션 212개. 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다</td></tr>
+</table>
+
+<figure>
+<svg viewBox="0 0 720 284" xmlns="http://www.w3.org/2000/svg" font-family="Malgun Gothic, sans-serif">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#52606d"/></marker></defs>
+<g stroke="#52606d" stroke-width="1.4" fill="none" marker-end="url(#arr)">
+<path d="M90,64 L90,232"/>
+<path d="M265,64 L265,232"/>
+<path d="M465,64 L515,98"/>
+<path d="M632,64 L600,98"/>
+<path d="M555,148 L555,168"/>
+<path d="M520,218 L520,232"/>
+<path d="M570,257 L596,257"/>
+</g>
+<g font-size="12.5" text-anchor="middle">
+<rect x="10" y="10" width="160" height="54" rx="6" fill="#f5f7fa" stroke="#9fb3c8"/>
+<text x="90" y="33" font-weight="bold" fill="#102a43">SECS-GEM_Host</text>
+<text x="90" y="51" font-size="10" fill="#52606d">WPF · 호스트 · Active</text>
+<rect x="185" y="10" width="160" height="54" rx="6" fill="#f5f7fa" stroke="#9fb3c8"/>
+<text x="265" y="33" font-weight="bold" fill="#102a43">SECS-GEM_Client</text>
+<text x="265" y="51" font-size="10" fill="#52606d">WPF · 설비 · Passive</text>
+<rect x="385" y="10" width="155" height="54" rx="6" fill="#f5f7fa" stroke="#9fb3c8"/>
+<text x="462" y="33" font-weight="bold" fill="#102a43">SecsGem.Simulator</text>
+<text x="462" y="51" font-size="10" fill="#52606d">WPF · 회귀 테스트 + 시뮬레이터</text>
+<rect x="555" y="10" width="155" height="54" rx="6" fill="#f5f7fa" stroke="#9fb3c8"/>
+<text x="632" y="33" font-weight="bold" fill="#102a43">SecsGem.SelfTest</text>
+<text x="632" y="51" font-size="10" fill="#52606d">콘솔 · 종료 코드 0/1</text>
+<rect x="455" y="98" width="200" height="50" rx="6" fill="#eef7f1" stroke="#7fbf95"/>
+<text x="555" y="120" font-weight="bold" fill="#0b4f3c">SecsGem.Tests</text>
+<text x="555" y="138" font-size="10" fill="#52606d">회귀 검사 7개 섹션 · 212개</text>
+<rect x="455" y="168" width="200" height="50" rx="6" fill="#eef7f1" stroke="#7fbf95"/>
+<text x="555" y="190" font-weight="bold" fill="#0b4f3c">SecsGem.Simulation</text>
+<text x="555" y="208" font-size="10" fill="#52606d">가상 장비 · 가상 호스트 · 메시지 46개</text>
+<rect x="10" y="232" width="560" height="48" rx="6" fill="#e6effa" stroke="#2b6cb0" stroke-width="1.4"/>
+<text x="290" y="253" font-weight="bold" fill="#102a43" font-size="13.5">SecsGem (라이브러리)</text>
+<text x="290" y="271" font-size="10" fill="#334e68">SECS-II 아이템·메시지 · SML · HSMS-SS 연결</text>
+<rect x="598" y="232" width="112" height="48" rx="6" fill="#f5f7fa" stroke="#9fb3c8"/>
+<text x="654" y="261" fill="#334e68" font-size="11.5">log4net 3.3.1</text>
+</g>
+<text x="177" y="150" text-anchor="middle" font-size="10" fill="#486581">ProjectReference</text>
+<text x="177" y="164" text-anchor="middle" font-size="9" fill="#829ab1">(별도 저장소)</text>
+</svg>
+<figcaption>그림 1. 프로젝트 참조 관계 (화살표 = 참조). Simulator와 Tests는 SecsGem도 직접 참조한다.</figcaption>
+</figure>
+
+<h2 id="s2" class="page">2. 솔루션 구성</h2>
+<p><code>SecsGem.sln</code>에 프로젝트 5개가 있다. 라이브러리 하나와, 그것을 시험하고 눈으로 확인하는 프로젝트 4개다.</p>
+<table>
+<thead><tr><th style="width:17%">프로젝트</th><th style="width:15%">종류 · 대상</th><th style="width:25%">참조</th><th>역할</th></tr></thead>
+<tbody>
+<tr><td><b>SecsGem</b></td><td>클래스 라이브러리<br>net7.0</td><td>log4net 3.3.1</td><td>SECS-II 아이템·메시지, SML 쓰기·읽기, HSMS-SS 연결. Host·Client 프로그램이 참조하는 것은 이것 하나</td></tr>
+<tr><td><b>SecsGem.Simulation</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem</td><td>시험용 GEM 가상 장비·가상 호스트와 표준 메시지 46개 목록. 시뮬레이터와 회귀 검사가 같이 쓴다</td></tr>
+<tr><td><b>SecsGem.Tests</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem, SecsGem.Simulation</td><td>회귀 검사 7개 섹션 212개 (<code>SelfTest.cs</code> 한 파일)</td></tr>
+<tr><td><b>SecsGem.SelfTest</b></td><td>콘솔<br>net7.0</td><td>SecsGem.Tests</td><td>회귀 검사 콘솔 실행기. 실패가 있으면 종료 코드 1</td></tr>
+<tr><td><b>SecsGem.Simulator</b></td><td>WPF<br>net7.0-windows</td><td>SecsGem, Simulation, Tests, CommunityToolkit.Mvvm 8.4.2, Microsoft.Extensions.DependencyInjection 8.0.1</td><td>회귀 테스트 탭(같은 검사를 화면으로)과 시뮬레이터 탭(Host·Equipment 역할로 메시지 주고받기). MVVM + DI</td></tr>
+</tbody>
+</table>
+
+<h3>파일</h3>
+<table>
+<thead><tr><th style="width:27%">파일</th><th style="width:8%" class="r">줄</th><th>내용</th></tr></thead>
+<tbody>
+<tr class="group"><td colspan="3">SecsGem/ — 라이브러리</td></tr>
+<tr><td>SecsFormat.cs</td><td class="r">22</td><td>포맷 코드 enum (형식 바이트의 상위 6비트)</td></tr>
+<tr><td>Item.cs</td><td class="r">298</td><td>아이템: 생성 함수, 값 읽기, 바이너리 인코딩·디코딩, SML 쓰기, JIS-8·C2 변환</td></tr>
+<tr><td>SmlReader.cs</td><td class="r">201</td><td>SML 읽기 (<code>Item.Parse</code>, <code>SecsMessage.Parse</code>), 오류에 줄·칸 번호</td></tr>
+<tr><td>SecsMessage.cs</td><td class="r">44</td><td>메시지: Stream, Function, W-bit, 본문 아이템</td></tr>
+<tr><td>HsmsOptions.cs</td><td class="r">66</td><td><code>HsmsMode</code>, <code>HsmsState</code>, 연결 설정 (타이머 기본값 = E37 권장값)</td></tr>
+<tr><td>HsmsConnection.cs</td><td class="r">499</td><td>HSMS-SS 연결: 접속·Select·Linktest·Separate·Reject, 송수신, 타이머, S9 자동 보고, 로그</td></tr>
+<tr><td>PrimaryMessageEventArgs.cs</td><td class="r">30</td><td>받은 1차 메시지, 받은 헤더 10바이트, 회신 함수</td></tr>
+<tr><td>SecsException.cs</td><td class="r">7</td><td>통신·바이너리 오류</td></tr>
+<tr class="group"><td colspan="3">SecsGem.Simulation/ — 시험용 GEM</td></tr>
+<tr><td>MessageCatalog.cs</td><td class="r">133</td><td>표준 1차 메시지 46개: 보내는 쪽, 표준 이름, 설명(본문 구조·회신 코드), 예제 SML</td></tr>
+<tr><td>VirtualEquipment.cs</td><td class="r">829</td><td>가상 장비: SV·DV·EC, 이벤트·알람, 리포트, 트레이스, 원격 명령, PP, S14 오브젝트</td></tr>
+<tr><td>VirtualHost.cs</td><td class="r">47</td><td>가상 호스트: 장비가 보내는 표준 메시지에 회신</td></tr>
+<tr class="group"><td colspan="3">SecsGem.Tests/ · SecsGem.SelfTest/ — 회귀 검사</td></tr>
+<tr><td>SelfTest.cs</td><td class="r">585</td><td>섹션 목록(<code>SelfTest.All</code>)과 검사 메서드(<code>Checks</code>)</td></tr>
+<tr><td>Program.cs</td><td class="r">22</td><td>콘솔 실행기: 섹션마다 PASS/FAIL 출력, 종료 코드</td></tr>
+<tr class="group"><td colspan="3">SecsGem.Simulator/ — WPF</td></tr>
+<tr><td>App.xaml, App.xaml.cs</td><td class="r">92</td><td>구성 루트(DI 컨테이너 등록), 공통 스타일</td></tr>
+<tr><td>ViewModels/ (5개)</td><td class="r">381</td><td>MainViewModel, TestsViewModel, TestSectionViewModel, SimulatorViewModel, LogViewModel</td></tr>
+<tr><td>Views/ (4개)</td><td class="r">284</td><td>MainWindow, TestsView, SimulatorView (XAML), LogBox (로그 TextBox 연결 속성)</td></tr>
+<tr><td>Services/UiLogAppender.cs</td><td class="r">33</td><td>log4net 로그를 탭별 로그 창으로</td></tr>
+</tbody>
+</table>
+
+<h2 id="s3" class="page">3. 라이브러리 SecsGem</h2>
+<h3>3.1 공개 API</h3>
+<table>
+<thead><tr><th style="width:21%">형식</th><th style="width:27%">무엇</th><th>주요 멤버</th></tr></thead>
+<tbody>
+<tr><td><code>Item</code></td><td>SECS-II 아이템. 만든 뒤 바뀌지 않는다</td><td>생성 <code>L A J C2 B Boolean I1 I2 I4 I8 U1 U2 U4 U8 F4 F8</code>, <code>Format</code>, <code>Count</code>, <code>Items</code>, <code>this[i]</code>, <code>GetString()</code>, <code>GetValue&lt;T&gt;()</code>, <code>GetValues&lt;T&gt;()</code>, <code>ToString()</code>(SML), <code>Parse(sml)</code></td></tr>
+<tr><td><code>SecsFormat</code></td><td>포맷 코드 enum</td><td>3.2 표</td></tr>
+<tr><td><code>SecsMessage</code></td><td>메시지 하나</td><td><code>new SecsMessage(stream, function, replyExpected, item?)</code>, <code>Stream</code>, <code>Function</code>, <code>ReplyExpected</code>, <code>Item</code>, <code>Name</code>("S1F3"), <code>ToString()</code>(SML), <code>Parse(sml)</code></td></tr>
+<tr><td><code>HsmsConnection</code></td><td>HSMS-SS 연결 하나. Host·Equipment가 같은 클래스를 쓰고 역할은 옵션으로 정한다</td><td><code>Start()</code>, <code>StopAsync()</code>, <code>SendAsync(message, ct)</code>, <code>State</code>, <code>Options</code>, 이벤트 <code>StateChanged</code>·<code>PrimaryMessageReceived</code>, <code>await using</code>(IAsyncDisposable)</td></tr>
+<tr><td><code>HsmsOptions</code></td><td>연결 설정</td><td><code>Mode</code>, <code>IpAddress</code>, <code>Port</code>, <code>DeviceId</code>, <code>IsEquipment</code>, <code>T3 T5 T6 T7 T8</code>, <code>LinktestInterval</code>, <code>MaxMessageLength</code> (3.5 표)</td></tr>
+<tr><td><code>HsmsMode</code>, <code>HsmsState</code></td><td>enum</td><td>Active · Passive / NotConnected · Connected(TCP만 연결) · Selected(메시지를 주고받을 수 있음)</td></tr>
+<tr><td><code>PrimaryMessageEventArgs</code></td><td>상대가 보낸 1차 메시지</td><td><code>Message</code>, <code>Header</code>(받은 헤더 10바이트 — S9Fx 본문용), <code>ReplyAsync(reply)</code></td></tr>
+<tr><td><code>SecsException</code></td><td>통신·바이너리 오류</td><td>3.6 표</td></tr>
+</tbody>
+</table>
+<p class="small">바이너리 인코딩·디코딩(<code>Item.Encode</code>, <code>Item.Decode</code>)은 internal이다. 프로그램은 <code>SendAsync</code>와 이벤트로만 바이트를 다루고, 회귀 검사(SecsGem.Tests)만 <code>InternalsVisibleTo</code>로 직접 부른다.</p>
+
+<h3>3.2 아이템 포맷 (SEMI E5)</h3>
+<p>아이템 바이너리 = 형식 바이트 + 길이 바이트(1~3개, 빅 엔디언) + 데이터. 형식 바이트는 <b>8진 포맷 코드 &lt;&lt; 2 | 길이 바이트 수</b>이고, 길이는 데이터 바이트 수다(L은 자식 수). <code>SecsFormat</code> 값은 형식 바이트의 상위 6비트다. 숫자는 빅 엔디언, 실수는 IEEE 754.</p>
+<table>
+<thead><tr><th>포맷</th><th>8진</th><th><code>SecsFormat</code></th><th>형식 바이트<br>(길이 1바이트)</th><th>값</th><th>만들기</th></tr></thead>
+<tbody>
+<tr><td>L</td><td>00</td><td>0x00</td><td>0x01</td><td>자식 아이템 목록</td><td><code>Item.L(...)</code></td></tr>
+<tr><td>B</td><td>10</td><td>0x08</td><td>0x21</td><td>바이너리 <code>byte[]</code></td><td><code>Item.B(...)</code></td></tr>
+<tr><td>BOOLEAN</td><td>11</td><td>0x09</td><td>0x25</td><td><code>bool[]</code></td><td><code>Item.Boolean(...)</code></td></tr>
+<tr><td>A</td><td>20</td><td>0x10</td><td>0x41</td><td>ASCII 문자열 (1글자 1바이트)</td><td><code>Item.A("...")</code></td></tr>
+<tr><td>J</td><td>21</td><td>0x11</td><td>0x45</td><td>JIS-8 문자열 (1글자 1바이트)</td><td><code>Item.J("...")</code></td></tr>
+<tr><td>C2</td><td>22</td><td>0x12</td><td>0x49</td><td>문자 집합 코드 2바이트 + 문자열 바이트</td><td><code>Item.C2("...")</code></td></tr>
+<tr><td>I8</td><td>30</td><td>0x18</td><td>0x61</td><td><code>long[]</code></td><td><code>Item.I8(...)</code></td></tr>
+<tr><td>I1</td><td>31</td><td>0x19</td><td>0x65</td><td><code>sbyte[]</code></td><td><code>Item.I1(...)</code></td></tr>
+<tr><td>I2</td><td>32</td><td>0x1A</td><td>0x69</td><td><code>short[]</code></td><td><code>Item.I2(...)</code></td></tr>
+<tr><td>I4</td><td>34</td><td>0x1C</td><td>0x71</td><td><code>int[]</code></td><td><code>Item.I4(...)</code></td></tr>
+<tr><td>F8</td><td>40</td><td>0x20</td><td>0x81</td><td><code>double[]</code></td><td><code>Item.F8(...)</code></td></tr>
+<tr><td>F4</td><td>44</td><td>0x24</td><td>0x91</td><td><code>float[]</code></td><td><code>Item.F4(...)</code></td></tr>
+<tr><td>U8</td><td>50</td><td>0x28</td><td>0xA1</td><td><code>ulong[]</code></td><td><code>Item.U8(...)</code></td></tr>
+<tr><td>U1</td><td>51</td><td>0x29</td><td>0xA5</td><td><code>byte[]</code></td><td><code>Item.U1(...)</code></td></tr>
+<tr><td>U2</td><td>52</td><td>0x2A</td><td>0xA9</td><td><code>ushort[]</code></td><td><code>Item.U2(...)</code></td></tr>
+<tr><td>U4</td><td>54</td><td>0x2C</td><td>0xB1</td><td><code>uint[]</code></td><td><code>Item.U4(...)</code></td></tr>
+</tbody>
+</table>
+<h4>값 읽기</h4>
+<ul>
+<li><code>Count</code>: L = 자식 수, A·J = 글자 수, C2 = 문자 집합 코드 2바이트를 포함한 바이트 수, 그 밖 = 값 개수.</li>
+<li><code>Items</code>, <code>this[i]</code>: L의 자식. 다른 포맷이면 <code>InvalidOperationException</code>.</li>
+<li><code>GetValues&lt;T&gt;()</code>, <code>GetValue&lt;T&gt;()</code>(첫 값): 숫자 포맷끼리 변환해서 읽는다 — U2를 <code>uint</code>로, U1을 <code>long</code>으로. 범위를 넘으면 <code>OverflowException</code>, L·C2·문자열은 <code>InvalidOperationException</code>. BOOLEAN은 <code>GetValue&lt;bool&gt;()</code>, B·U1 1바이트 ACK 코드는 <code>GetValue&lt;byte&gt;()</code>.</li>
+<li><code>GetString()</code>: A·J·C2의 문자열 (3.3).</li>
+<li>크기 한도: 길이는 3바이트(16,777,215)까지 — 넘는 아이템은 보낼 때 <code>SecsException</code>. 받은 데이터와 SML의 L 중첩은 64단까지 — 깨진 데이터로 스택이 넘쳐 프로세스가 죽지 않게 한다.</li>
+</ul>
+
+<h3>3.3 문자열 포맷 A · J · C2</h3>
+<table>
+<thead><tr><th style="width:7%">포맷</th><th style="width:34%">바이트</th><th style="width:30%">SML</th><th>GetString()</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>1글자 = 1바이트. 0x00~0xFF를 그대로 바꾼다(Latin-1). 그래서 EUC-KR 같은 바이트도 깨지지 않고 왕복한다</td><td><code>&lt;A "line1" 0x0D 0x0A "line2"&gt;</code> — 따옴표·제어 문자는 <code>0x..</code> 코드로</td><td>문자열 그대로</td></tr>
+<tr><td>J</td><td>JIS-8: 0xA1~0xDF ↔ 반각 가타카나(U+FF61~U+FF9F), 나머지는 1:1. 바꿀 수 없는 글자는 '?'로 보낸다</td><td><code>&lt;J "ｱｲｳ abc"&gt;</code> — 0xFF 이하 글자와 반각 가타카나만</td><td>바꾼 문자열</td></tr>
+<tr><td>C2</td><td>앞 2바이트 = 문자 집합 코드, 그 뒤 문자열. <code>Item.C2(text)</code>는 코드 1(UCS-2) + UTF-16BE로 만든다</td><td>UCS-2이고 따옴표·제어 문자가 없으면 <code>&lt;C2 "한글"&gt;</code>, 아니면 바이트 그대로 <code>&lt;C2 0x00 0x02 0xED 0x95 0x9C&gt;</code></td><td>코드 1 UCS-2, 2 UTF-8, 3 ASCII, 4 ISO 8859-1을 읽는다. 그 밖은 <code>InvalidOperationException</code> (바이트는 그대로 왕복)</td></tr>
+</tbody>
+</table>
+<p class="note">한글은 C2로 쓴다(<code>&lt;A "한"&gt;</code>은 SML 오류). C2 문자 집합 번호 1~4는 기존 SECS-GEM_Host 구현을 따랐고, SEMI E5 원문과는 대조하지 않았다.</p>
+
+<h3>3.4 메시지와 SML</h3>
+<p><code>SecsMessage</code>는 Stream(0~127), Function(0~255), W-bit(<code>ReplyExpected</code>, 회신을 기다림), 본문 아이템(없을 수 있음)을 가진다. 홀수 Function이 1차 메시지, 짝수가 회신(2차)이고, Function 0은 거절·중단 회신이다. <code>ToString()</code>은 SML을 쓰고 <code>Parse</code>는 같은 문법을 읽는다 — 쓴 것이 그대로 되돌아온다.</p>
+<pre>S1F3 W
+&lt;L [2]
+  &lt;U4 1001&gt;
+  &lt;A "LOT01"&gt;
+&gt;.</pre>
+<ul>
+<li>메시지: <code>SxFy</code>, W-bit면 <code>W</code>. 본문 아이템은 없어도 되고 끝의 <code>.</code>은 생략할 수 있다.</li>
+<li>포맷 이름은 대소문자를 가리지 않는다. <code>[n]</code>은 생략할 수 있고, 쓰면 실제 개수와 맞아야 한다.</li>
+<li>숫자는 10진수나 <code>0x</code> 16진수(<code>&lt;I1 0xFF&gt;</code>는 -1), 실수는 <code>1.5</code>, <code>-1e3</code>. BOOLEAN은 <code>T F TRUE FALSE 0 1</code>.</li>
+<li>문자열은 <code>"따옴표"</code> 문자열과 <code>0x0D</code> 같은 문자 코드를 이어 쓴다 (3.3).</li>
+<li>틀리면 <code>FormatException</code>. 메시지가 <code>SML line 2, column 4:</code>처럼 줄·칸 번호로 시작한다.</li>
+</ul>
+
+<h3>3.5 HSMS 연결 (HsmsConnection)</h3>
+<pre>// Equipment(Client) 쪽: 접속을 기다린다
+var eq = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Passive, IpAddress = "0.0.0.0", Port = 5000, DeviceId = 1, IsEquipment = true });
+eq.PrimaryMessageReceived += async (s, e) =&gt;
+{
+    if (e.Message.Name == "S1F1")
+        await e.ReplyAsync(new SecsMessage(1, 2, false, Item.L(Item.A("MDLN"), Item.A("1.0"))));
+    else if (e.Message.ReplyExpected)
+        await eq.SendAsync(new SecsMessage(9, 5, false, Item.B(e.Header))); // 모르는 메시지: S9F5
+};
+eq.Start();
+
+// Host 쪽: 접속해서 보낸다
+var host = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Active, IpAddress = "192.168.0.10", Port = 5000, DeviceId = 1 });
+host.Start();
+var reply = await host.SendAsync(new SecsMessage(1, 3, true, Item.L(Item.U4(1001))));
+uint value = reply!.Item![0].GetValue&lt;uint&gt;(); // U2/U4 등 포맷이 달라도 변환해서 읽는다</pre>
+<h4>동작</h4>
+<ul>
+<li><b>Start</b>: Active는 접속을 시도하고 실패하면 T5 뒤 다시 한다. Passive는 여기서 포트를 열기 때문에 포트가 사용 중이면 바로 <code>SocketException</code>. TCP가 연결되면 Connected, Select가 끝나면 Selected.</li>
+<li><b>Active</b>: Select.req를 보내고 T6 안에 Select.rsp(0)을 받으면 Selected. 끊기면 T5 뒤 다시 접속한다.</li>
+<li><b>Passive</b>: 연결을 하나만 받는다(HSMS-SS) — 접속 중에 온 새 연결은 끊는다. 접속 후 T7 안에 Select.req가 없으면 끊는다.</li>
+<li><b>Linktest</b>: <code>LinktestInterval</code>마다 Linktest.req를 보내고 T6 안에 응답이 없으면 끊는다. 받은 Linktest.req에는 항상 응답한다.</li>
+<li><b>SendAsync</b>: Selected일 때만 보낸다. W-bit면 회신을 T3까지 기다려 돌려주고, 아니면 <code>null</code>. System Bytes는 보낼 때마다 1씩 늘어난다. 여러 스레드가 동시에 보내도 프레임이 섞이지 않는다.</li>
+<li><b>PrimaryMessageReceived</b>: 상대가 보낸 1차 메시지. W-bit면 <code>e.ReplyAsync(reply)</code>로 회신한다(받은 헤더의 Session ID·System Bytes로 보낸다). 회신하지 않으면 상대는 T3 타임아웃.</li>
+<li><b>이벤트 스레드</b>: <code>StateChanged</code>·<code>PrimaryMessageReceived</code>는 백그라운드 스레드 하나에서 발생 순서대로 하나씩 호출된다. 처리기가 느리거나 막혀도 수신은 계속되어 회신 대기가 교착되지 않는다. WPF 화면은 Dispatcher로 갱신한다.</li>
+<li><b>StopAsync</b>: Selected면 Separate.req를 보내고 닫는다. 다시 <code>Start</code>할 수 있다.</li>
+<li><b>받는 메시지 검사</b>: 길이가 10바이트보다 작거나 <code>MaxMessageLength</code>를 넘으면 끊는다. 한 메시지를 받는 도중 바이트 간격이 T8을 넘으면 끊는다(새 메시지를 기다리는 시간은 T8에 넣지 않는다).</li>
+</ul>
+<h4>받은 HSMS 메시지 처리</h4>
+<table>
+<thead><tr><th style="width:38%">받은 것</th><th>동작</th></tr></thead>
+<tbody>
+<tr><td>Select.req</td><td>Select.rsp(0) 후 Selected. 이미 Selected면 Select.rsp(1)</td></tr>
+<tr><td>Linktest.req</td><td>Linktest.rsp</td></tr>
+<tr><td>Separate.req</td><td>연결을 닫는다</td></tr>
+<tr><td>Reject.req</td><td>그 System Bytes로 기다리던 요청을 <code>SecsException</code>으로 끝낸다</td></tr>
+<tr><td>Deselect.req 등 HSMS-SS에 없는 SType</td><td>Reject.req 사유 1 (SType 미지원)</td></tr>
+<tr><td>PType ≠ 0</td><td>Reject.req 사유 2 (PType 미지원)</td></tr>
+<tr><td>기다리지 않은 Select.rsp·Linktest.rsp</td><td>Reject.req 사유 3 (열린 트랜잭션 없음)</td></tr>
+<tr><td>Selected 전에 온 데이터 메시지</td><td>Reject.req 사유 4 (Selected 아님)</td></tr>
+<tr><td>짝수 Function 데이터 (회신)</td><td>같은 System Bytes로 기다리던 <code>SendAsync</code>에 돌려준다. 기다리는 쪽이 없으면(T3 뒤 도착 등) 경고 로그만 남긴다</td></tr>
+<tr><td>홀수 Function 데이터 (1차)</td><td><code>PrimaryMessageReceived</code> 이벤트</td></tr>
+</tbody>
+</table>
+<h4>설비 쪽 자동 오류 보고 (<code>IsEquipment = true</code>)</h4>
+<table>
+<thead><tr><th style="width:42%">상황</th><th style="width:28%">보내는 메시지</th><th>본문</th></tr></thead>
+<tbody>
+<tr><td>Session ID가 내 Device ID와 다른 데이터 메시지</td><td>S9F1 Unrecognized Device ID</td><td>받은 헤더 10바이트 (MHEAD)</td></tr>
+<tr><td>본문을 디코딩할 수 없다 (깨진 데이터)</td><td>S9F7 Illegal Data</td><td>받은 헤더 10바이트 (MHEAD)</td></tr>
+<tr><td>내가 보낸 W-bit 메시지의 회신이 T3 안에 안 온다</td><td>S9F9 Transaction Timer Timeout</td><td>보낸 헤더 10바이트 (SHEAD)</td></tr>
+</tbody>
+</table>
+<p>S9F3(모르는 Stream)·S9F5(모르는 Function)는 메시지의 뜻을 아는 프로그램이 보낸다 — 위 예제처럼 <code>Item.B(e.Header)</code>를 본문으로 쓴다.</p>
+<h4>HsmsOptions</h4>
+<table>
+<thead><tr><th style="width:20%">속성</th><th style="width:13%">기본값</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>Mode</code></td><td>Active</td><td>Active = 상대에게 접속(보통 Host), Passive = 접속을 기다림(보통 Equipment)</td></tr>
+<tr><td><code>IpAddress</code></td><td>"0.0.0.0"</td><td>Active: 접속할 상대 IP·호스트명. Passive: 열어둘 로컬 IP("0.0.0.0" = 모든 NIC)</td></tr>
+<tr><td><code>Port</code></td><td>5000</td><td>1~65535</td></tr>
+<tr><td><code>DeviceId</code></td><td>0</td><td>Device ID = HSMS Session ID</td></tr>
+<tr><td><code>IsEquipment</code></td><td>false</td><td>true면 S9F1·S9F7·S9F9를 자동으로 보낸다</td></tr>
+<tr><td><code>T3</code></td><td>45 s</td><td>회신 대기</td></tr>
+<tr><td><code>T5</code></td><td>10 s</td><td>재접속 간격 (Active)</td></tr>
+<tr><td><code>T6</code></td><td>5 s</td><td>Select·Linktest 응답 대기</td></tr>
+<tr><td><code>T7</code></td><td>10 s</td><td>TCP 접속 후 Select.req 대기 (Passive)</td></tr>
+<tr><td><code>T8</code></td><td>5 s</td><td>메시지 하나를 받는 도중 바이트 사이 최대 간격</td></tr>
+<tr><td><code>LinktestInterval</code></td><td>60 s</td><td>Linktest.req 주기, 0이면 보내지 않는다. 상대가 전원 차단 등으로 사라져도 알아채려면 켜둔다</td></tr>
+<tr><td><code>MaxMessageLength</code></td><td>16 MB</td><td>받을 수 있는 최대 메시지(헤더 포함). 넘으면 연결을 끊는다</td></tr>
+</tbody>
+</table>
+<p class="small">연결 객체가 옵션 객체를 그대로 들고 있으므로, 프로그램은 화면에서 받은 IP·Port·Device ID를 <code>connection.Options</code>에 넣은 뒤 <code>Start</code>를 부른다.</p>
+
+<h3>3.6 예외와 로그</h3>
+<table>
+<thead><tr><th style="width:27%">예외</th><th>언제</th></tr></thead>
+<tbody>
+<tr><td><code>TimeoutException</code></td><td><code>SendAsync</code>: T3 안에 회신이 없다</td></tr>
+<tr><td><code>SecsException</code></td><td>Selected가 아닐 때 보내기, 연결 끊김, 상대의 Reject, 잘못된 바이너리(디코딩), 16 MB를 넘는 아이템</td></tr>
+<tr><td><code>FormatException</code></td><td>SML 문법 오류 (줄·칸 번호 포함)</td></tr>
+<tr><td><code>InvalidOperationException</code></td><td>아이템에 없는 것 읽기(A에서 숫자, U4에서 <code>Items</code>, 읽을 수 없는 C2 문자 집합), 이미 시작한 연결을 다시 <code>Start</code></td></tr>
+<tr><td><code>OverflowException</code></td><td><code>GetValue&lt;T&gt;</code>로 T 범위 밖의 값을 읽음</td></tr>
+<tr><td><code>SocketException</code></td><td>Passive <code>Start</code> 때 포트가 사용 중</td></tr>
+</tbody>
+</table>
+<p>로그는 log4net 로거 <code>SecsGem.HsmsConnection</code>이다. INFO = 시작·정지·TCP 연결·상태 변화, WARN = 끊김·Reject·잘못된 데이터, DEBUG = 주고받은 메시지와 SML.</p>
+<pre>[Active 127.0.0.1:5000] SEND SystemBytes=7
+S1F3 W
+&lt;L [1]
+  &lt;U4 1001&gt;
+&gt;.</pre>
+<p>프로그램 로그에 SML까지 남기려면 log4net.config에 <code>&lt;logger name="SecsGem"&gt;&lt;level value="DEBUG"/&gt;&lt;/logger&gt;</code>를 넣는다 (SECS-GEM_Host·Client에 넣어 두었다).</p>
+
+<h2 id="s4" class="page">4. 시험용 GEM 시뮬레이션 (SecsGem.Simulation)</h2>
+<p>라이브러리를 시험하기 위한 GEM 장비와 호스트다. 시뮬레이터 화면과 회귀 검사가 같은 코드를 쓴다. 실제 설비 프로그램(SECS-GEM_Client의 <code>GemEquipment</code>)과는 별개다.</p>
+
+<h3>4.1 표준 메시지 목록 (MessageCatalog)</h3>
+<p>SEMI E5·E30·E39 표준 1차 메시지 46개. 메시지마다 보내는 쪽(H→E, E→H, 양쪽), 표준 이름, 설명(본문 구조와 회신 코드), 예제 SML이 있다. 시뮬레이터의 메시지 목록과 회귀 검사의 catalog 섹션(6.6에 예제 SML 전부)이 이 목록 한 곳을 쓴다.</p>
+<table>
+<thead><tr><th style="width:23%">스트림</th><th>Host → Equipment</th><th style="width:17%">Equipment → Host</th></tr></thead>
+<tbody>
+<tr><td>S1 Equipment Status</td><td>F1 Are You There, F3 SV 값, F11 SV 이름, F13 통신 확립, F15 OFF-LINE, F17 ON-LINE, F21 DV 이름, F23 CE 이름</td><td>F1, F13</td></tr>
+<tr><td>S2 Equipment Control and Diagnostics</td><td>F13 EC 값, F15 EC 변경, F17 시계, F23 트레이스 시작, F25 루프백, F29 EC 이름, F31 시계 설정, F33 리포트 정의, F35 이벤트-리포트 연결, F37 이벤트 보고 켜기/끄기, F41 원격 명령, F49 확장 원격 명령</td><td>F17</td></tr>
+<tr><td>S5 Exception (Alarm) Reporting</td><td>F3 알람 보고 켜기/끄기, F5 알람 목록, F7 켜진 알람 목록</td><td>F1 알람 보고</td></tr>
+<tr><td>S6 Data Collection</td><td>F15 이벤트 리포트 요청, F19 리포트 요청</td><td>F1 트레이스, F11 이벤트 보고</td></tr>
+<tr><td>S7 Process Program Management</td><td>F1 PP 보내도 되나, F3 PP 보내기, F5 PP 요청, F17 PP 삭제, F19 PP 목록, F23 형식 PP 보내기, F25 형식 PP 요청</td><td>F1, F3, F5</td></tr>
+<tr><td>S10 Terminal Services</td><td>F3 한 줄 표시, F5 여러 줄 표시, F9 브로드캐스트</td><td>F1 터미널 요청</td></tr>
+<tr><td>S14 Object Services (E39)</td><td>F1 속성 읽기, F3 속성 쓰기, F5 종류 목록, F7 속성 이름, F9 생성, F11 삭제</td><td></td></tr>
+</tbody>
+</table>
+<p class="small">H→E 41번, E→H 10번 보낼 수 있다(합계 51). 양쪽이 보내는 메시지는 S1F1, S1F13(장비용·호스트용 본문이 달라 목록에 따로 있다), S2F17, S7F1, S7F3, S7F5다.</p>
+
+<h3>4.2 가상 장비 (VirtualEquipment)</h3>
+<ul>
+<li>연결되면 S1F13으로 통신을 확립한다. COMMACK 0을 받을 때까지 EC 201초마다 다시 보낸다.</li>
+<li>H→E 표준 메시지 전부에 회신한다. 본문 형식이 틀리면(아이템 수·포맷·범위) SxF0으로 거절한다. HOST OFF-LINE(S1F15 뒤)에서는 S1F13·S1F17 말고 전부 SxF0이다.</li>
+<li>상태가 바뀌면 스스로 보고한다: 이벤트 S6F11, 알람 S5F1, 트레이스 S6F1. 회신을 먼저 보내고 그 뒤에 보고를 보낸다.</li>
+<li>여러 값을 바꾸는 메시지(S2F15, S2F33, S2F35 등)는 모두 확인한 뒤에 바꾼다 — 하나라도 틀리면 아무것도 바꾸지 않는다.</li>
+<li>상태는 메모리에만 있다. 연결이 끊겼다 다시 붙어도 남고, 시뮬레이터에서 정지 → 시작하면 처음 값으로 돌아간다.</li>
+</ul>
+<h4>변수 (S1F3·S1F11·S1F21, 리포트의 VID)</h4>
+<table>
+<thead><tr><th style="width:12%">ID</th><th style="width:36%">이름</th><th>값</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Clock</td><td>A, EC 200 형식의 지금 시각 (S2F31로 맞춘다)</td></tr>
+<tr><td>2</td><td>ControlState</td><td>U1 5 = ONLINE REMOTE, 3 = HOST OFF-LINE</td></tr>
+<tr><td>3</td><td>ProcessState</td><td>U1 1 = IDLE, 2 = EXECUTING, 3 = PAUSED</td></tr>
+<tr><td>4</td><td>PPExecName</td><td>A, 선택된 PP (처음 PP001)</td></tr>
+<tr><td>5 / 6 / 7</td><td>AlarmsEnabled / AlarmsSet / EventsEnabled</td><td><code>&lt;L &lt;U4&gt;...&gt;</code></td></tr>
+<tr><td>8</td><td>ChamberTemperature</td><td>F4 degC, EC 202 ± 0.5</td></tr>
+<tr><td>9</td><td>ChamberPressure</td><td>F4 Torr, IDLE 760, 그 밖 0.05</td></tr>
+<tr><td>10</td><td>WaferCount</td><td>U4, 공정이 끝날 때마다 +1</td></tr>
+<tr><td>100 (DV)</td><td>PPChangeName</td><td>A, 바뀐 PP</td></tr>
+<tr><td>101 (DV)</td><td>PPChangeStatus</td><td>U1 1 = 생성, 2 = 수정, 3 = 삭제</td></tr>
+<tr><td>102 (DV)</td><td>AlarmID</td><td>U4, 발생·해제된 알람</td></tr>
+</tbody>
+</table>
+<h4>장비 상수 (S2F13·S2F15·S2F29)</h4>
+<table>
+<thead><tr><th style="width:8%">ID</th><th style="width:36%">이름</th><th style="width:8%">포맷</th><th style="width:11%">범위</th><th>처음 값</th></tr></thead>
+<tbody>
+<tr><td>200</td><td>TimeFormat</td><td>U1</td><td>0~1</td><td>1 (0 = <code>YYMMDDhhmmss</code>, 1 = <code>YYYYMMDDhhmmsscc</code>)</td></tr>
+<tr><td>201</td><td>EstablishCommunicationsTimeout</td><td>U2</td><td>1~120</td><td>10 s</td></tr>
+<tr><td>202</td><td>TemperatureSetpoint</td><td>F4</td><td>0~400</td><td>25 degC</td></tr>
+<tr><td>203</td><td>ProcessTime</td><td>U4</td><td>1~3600</td><td>5 s</td></tr>
+</tbody>
+</table>
+<h4>수집 이벤트 (S6F11은 S2F35로 연결한 리포트만 싣는다. 처음에는 모두 켜져 있고 연결된 리포트는 없다)</h4>
+<table>
+<thead><tr><th style="width:12%">CEID</th><th style="width:40%">이름</th><th>보고 시점</th><th style="width:13%">유효한 DV</th></tr></thead>
+<tbody>
+<tr><td>300</td><td>ControlStateRemote</td><td>S1F17로 온라인이 될 때</td><td></td></tr>
+<tr><td>310~315</td><td>ProcessStarted, Paused, Resumed, Stopped, Aborted, Completed</td><td>원격 명령, 공정 끝</td><td></td></tr>
+<tr><td>320</td><td>PPSelected</td><td>PP-SELECT</td><td></td></tr>
+<tr><td>321</td><td>ProcessProgramChanged</td><td>S7F3 저장, S7F17 삭제</td><td>100, 101</td></tr>
+<tr><td>330 / 331</td><td>AlarmSet / AlarmCleared</td><td>알람 발생 / 해제</td><td>102</td></tr>
+</tbody>
+</table>
+<h4>알람 (처음에는 모두 보고 켜짐. ALCD = 발생이면 0x80 + 분류)</h4>
+<table>
+<thead><tr><th style="width:12%">ALID</th><th style="width:40%">이름</th><th>분류</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Chamber temperature high</td><td>4 공정 파라미터 오류</td></tr>
+<tr><td>2</td><td>Vacuum pump failure</td><td>5 복구 불가 오류</td></tr>
+<tr><td>3</td><td>Door open</td><td>1 인명 안전</td></tr>
+</tbody>
+</table>
+<h4>원격 명령 (S2F41·S2F49. HCACK 1 = 없는 명령, 2 = 지금은 불가, 3 = 파라미터 오류, 5 = 이미 그 상태)</h4>
+<table>
+<thead><tr><th style="width:25%">명령</th><th style="width:20%">될 때</th><th>회신 → 이벤트</th></tr></thead>
+<tbody>
+<tr><td>START</td><td>IDLE</td><td>4 → 310, EC 203초 뒤 315 (WaferCount +1, 일시 정지한 시간은 빼고 센다)</td></tr>
+<tr><td>PAUSE / RESUME</td><td>EXECUTING / PAUSED</td><td>0 → 311 / 312</td></tr>
+<tr><td>STOP / ABORT</td><td>EXECUTING, PAUSED</td><td>0 → 313 / 314</td></tr>
+<tr><td>PP-SELECT (파라미터 <code>PPID</code>)</td><td>IDLE</td><td>0 → 320. 없는 PPID·파라미터 오류는 3</td></tr>
+</tbody>
+</table>
+<h4>PP와 오브젝트</h4>
+<ul>
+<li>PP: <code>PP001</code>(A, <code>STEP1 TEMP=25 TIME=60;STEP2 TEMP=30 TIME=120</code>), <code>PP002</code>(B <code>01 02 03 04</code>). S7F3의 PPBODY는 SEMI E5대로 B·A·정수 배열(I1~I8, U1~U8)만 받고, 그 밖(L, BOOLEAN, J, F4, F8)은 S7F0으로 거절한다(가상 호스트도 같다). 공정이 도는 동안(EXECUTING·PAUSED) 그 PP는 덮어쓰거나 지울 수 없다(ACKC7 1).</li>
+<li>S14 오브젝트(OBJSPEC <code>""</code>): Carrier <code>CARRIER-01</code>·<code>CARRIER-02</code>(Capacity, SubstrateCount, LocationID, <b>Usage</b>), Substrate <code>W01</code>~<code>W03</code>(<b>LotID</b>, SubstState, SubstProcState), ControlJob(S14F9로 만든다, <b>ProcessOrderMgmt</b>). 모든 종류에 ObjID·ObjType이 있다. 굵은 속성만 S14F3으로 바꿀 수 있다(그 밖은 ERRCODE 5).</li>
+</ul>
+
+<h3>4.3 가상 호스트 (VirtualHost)</h3>
+<p>장비가 보내는 표준 메시지에 회신한다. 모르는 메시지에는 회신하지 않고 호출한 쪽에 맡긴다(회귀 검사는 이것을 실패로 센다).</p>
+<table>
+<thead><tr><th style="width:24%">받은 메시지</th><th>회신</th></tr></thead>
+<tbody>
+<tr><td>S1F1</td><td>S1F2 빈 <code>&lt;L&gt;</code></td></tr>
+<tr><td>S1F13</td><td>S1F14 <code>&lt;L &lt;B 0&gt; &lt;L&gt;&gt;</code> (COMMACK 0)</td></tr>
+<tr><td>S2F17</td><td>S2F18 지금 시각 <code>yyyyMMddHHmmsscc</code></td></tr>
+<tr><td>S5F1, S6F1, S6F11, S7F1</td><td>ACKC5 · ACKC6 · ACKC6 · PPGNT 0</td></tr>
+<tr><td>S7F3</td><td>PP를 메모리에 저장하고 ACKC7 0. PPBODY가 B·A·정수 배열이 아니면 S7F0</td></tr>
+<tr><td>S7F5</td><td>저장한 PP <code>&lt;L PPID PPBODY&gt;</code>, 없으면 빈 <code>&lt;L&gt;</code></td></tr>
+<tr><td>S10F1</td><td>ACKC10 0</td></tr>
+</tbody>
+</table>
+
+<h2 id="s5">5. 실행 프로그램</h2>
+<h3>5.1 SecsGem.SelfTest — 콘솔 회귀 검사</h3>
+<pre>dotnet run --project SecsGem.SelfTest</pre>
+<p>섹션마다 <code>-- 섹션 이름</code>, 검사마다 <code>PASS  이름</code> 또는 <code>FAIL  이름</code>을 출력하고, 마지막 줄이 <code>ALL PASSED</code>(종료 코드 0) 또는 <code>N FAILED</code>(종료 코드 1)다. 라이브러리의 INFO 로그도 들여쓰기해서 같이 나온다. 기능을 고친 뒤나 커밋 전에 돌린다.</p>
+
+<h3>5.2 SecsGem.Simulator — WPF 시뮬레이터</h3>
+<pre>dotnet run --project SecsGem.Simulator</pre>
+<table>
+<thead><tr><th style="width:14%">탭</th><th>하는 일</th></tr></thead>
+<tbody>
+<tr><td>회귀 테스트</td><td>콘솔과 같은 212개 검사를 화면으로 돌린다. <b>전체 실행</b> 또는 섹션 앞 <b>▶</b>(그 섹션만). 끝나면 통과한 섹션은 접히고 실패한 섹션은 펼쳐져 ✘ 표시된 검사가 보인다. 오른쪽 실행 로그는 콘솔 출력과 같다. 검사는 빈 포트를 쓰므로 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다</td></tr>
+<tr><td>시뮬레이터</td><td>역할(Host/Equipment)·모드(Active/Passive)·IP·Port·Device ID를 고르고 시작. 왼쪽 표준 메시지 목록(지금 역할이 보내는 것만, SxFy·이름·설명으로 검색)에서 골라 SML을 고쳐 보낸다. 받은 메시지에는 역할에 따라 가상 장비나 가상 호스트가 자동 회신한다. 자동 회신이 모르는 W-bit 메시지는 "회신 대기"로 두고 직접 쓴 회신을 보낼 수 있다. Equipment 역할에서는 가상 장비 상태와 알람 발생/해제·이벤트 보고 버튼이 나온다</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th style="width:24%">구조 (MVVM + DI)</th><th>내용</th></tr></thead>
+<tbody>
+<tr><td><code>App.xaml.cs</code></td><td>구성 루트: Dispatcher, 회귀 검사 목록(<code>SelfTest.All</code>), 표준 메시지 목록, 뷰모델, 창, 로그 어펜더를 컨테이너에 싱글턴으로 등록하고 <code>MainWindow</code>를 꺼내 띄운다. 객체는 모두 생성자로 받는다</td></tr>
+<tr><td><code>ViewModels/</code></td><td><code>MainViewModel</code> → <code>TestsViewModel</code>(회귀 테스트 탭, 섹션은 <code>TestSectionViewModel</code>)과 <code>SimulatorViewModel</code>(시뮬레이터 탭). 로그 창은 <code>LogViewModel</code>. 속성은 <code>[ObservableProperty]</code>, 버튼은 <code>[RelayCommand]</code></td></tr>
+<tr><td><code>Views/</code></td><td>XAML 바인딩. 코드 비하인드는 <code>InitializeComponent</code>뿐이고 <code>MainWindow</code>만 닫을 때 연결을 정리한다. 로그 TextBox는 <code>LogBox.Source</code> 연결 속성으로 붙인다</td></tr>
+<tr><td><code>Services/UiLogAppender.cs</code></td><td>log4net 로그를 탭별 로그 창으로 보낸다 (회귀 검사가 만든 연결의 로그는 회귀 테스트 탭으로)</td></tr>
+</tbody>
+</table>
+
+<h3>5.3 SECS-GEM_Host · SECS-GEM_Client — 라이브러리를 쓰는 프로그램</h3>
+<p>두 프로그램은 별도 저장소다. 각자 갖고 있던 HSMS·SECS-II 코드(<code>Secs\</code> 폴더)를 지우고 이 라이브러리 하나를 참조한다.</p>
+<pre>&lt;ProjectReference Include="..\..\..\SECS-GEM_Library\SecsGem\SecsGem.csproj" /&gt;</pre>
+<p class="small">상대 경로이므로 세 저장소를 같은 상위 폴더에 둔다: <code>github\SECS-GEM_Library</code>, <code>github\SECS-GEM_Host</code>, <code>github\SECS-GEM_Client</code>.</p>
+<table>
+<thead><tr><th style="width:14%"></th><th style="width:43%">SECS-GEM_Host</th><th>SECS-GEM_Client</th></tr></thead>
+<tbody>
+<tr><td>역할</td><td>호스트. <code>HsmsOptions { Mode = Active }</code></td><td>설비. <code>HsmsOptions { Mode = Passive, IsEquipment = true }</code></td></tr>
+<tr><td>연결</td><td>DI 싱글턴 <code>HsmsConnection</code>. Connect 때 화면의 IP·Port·Device ID를 <code>Options</code>에 넣고 <code>Start</code>. Selected가 되면 S1F13을 보낸다</td><td>Start 때 Port·Device ID를 넣고 <code>Start</code>(포트가 사용 중이면 "Port 열기 실패" 로그). Selected가 되면 <code>GemEquipment</code>가 S1F13으로 통신을 확립한다</td></tr>
+<tr><td>보내기</td><td>SML 편집기 → <code>Item.Parse</code> → <code>SendAsync</code>. 템플릿 S1F1, S1F13, S1F3, S2F13, S2F33, S2F35, S2F37, S2F41. SVID/ECVID 탭은 S1F3·S2F13을 U4 ID로 보내고 값을 포맷별로 보여 준다(C2는 글자로)</td><td><code>GemEquipment</code>가 제어·공정 상태, SV·EC(gem.json), 이벤트 S6F11, 알람 S5F1, 터미널 S10F1을 <code>Item</code>으로 만든다</td></tr>
+<tr><td>받은 1차 메시지</td><td>자동 회신: S1F1, S1F13, S2F17, S2F25, S5F1·F9·F11·F15, S6F1·F3·F5·F9·F11·F13, S7F1·F3·F5·F27, S10F1. 그 밖은 SxF0</td><td>S1F1·F3·F11·F13·F15·F17, S2F13·F15·F17·F29·F31·F33·F35·F37·F41, S5F3·F5·F7, S10F3·F5에 GEM 규칙대로 회신. 모르는 Stream은 S9F3, 모르는 Function은 S9F5, 본문 형식 오류는 S9F7</td></tr>
+<tr><td>로그</td><td colspan="2">log4net. 루트 로거에 붙인 <code>UiLogAppender</code>가 파일과 같은 줄을 화면 로그에 보여 준다. <code>SecsGem</code> 로거를 DEBUG로 두어 라이브러리의 SEND/RECV SML도 남는다. 파일: Host <code>logs\yyyy-MM-dd.log</code>, Client <code>Logs\SECS_yyyyMMdd.log</code></td></tr>
+</tbody>
+</table>
+<p class="small">적용 후 두 프로그램을 한 PC에서 서로 연결해 통신 확립, ON-LINE 전환과 S6F11, S1F3·S2F13 조회, S2F41 원격 명령, S9F3·S9F7, 알람 S5F1, 터미널 S10F1, 끊고 다시 연결, 종료까지 확인했다.</p>
+
+<h2 id="s6">6. 회귀 검사 212개</h2>
+<p>검사는 <code>SecsGem.Tests/SelfTest.cs</code> 한 곳에 있고, 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다. 기능을 고칠 때마다 돌려 이전 기능이 그대로인지 확인하는 용도다.</p>
+<div class="stats">
+<div class="stat"><div class="v">22</div><div class="k">format bytes</div></div>
+<div class="stat"><div class="v">19</div><div class="k">decode</div></div>
+<div class="stat"><div class="v">23</div><div class="k">SML parser</div></div>
+<div class="stat"><div class="v">23</div><div class="k">HSMS raw frames</div></div>
+<div class="stat"><div class="v">7</div><div class="k">HSMS active side</div></div>
+<div class="stat"><div class="v">52</div><div class="k">SxFy catalog</div></div>
+<div class="stat"><div class="v">66</div><div class="k">GEM behavior</div></div>
+<div class="stat total"><div class="v">212</div><div class="k">합계</div></div>
+</div>
+<table>
+<thead><tr><th style="width:4%">#</th><th style="width:29%">섹션 (콘솔 이름)</th><th style="width:6%" class="r">검사</th><th>무엇을 지키나</th><th style="width:27%">방법</th></tr></thead>
+<tbody>
+<tr><td>6.1</td><td>SECS-II format bytes</td><td class="r">22</td><td>포맷마다 인코딩한 바이트, 길이 바이트 수, 크기 한도</td><td>E5 표대로 손으로 쓴 16진수와 비교</td></tr>
+<tr><td>6.2</td><td>SECS-II decode</td><td class="r">19</td><td>디코딩 왕복, 값 변환, 문자열(J·C2), 잘못된 바이너리 거절</td><td>왕복 비교, 값 확인, 예외 종류</td></tr>
+<tr><td>6.3</td><td>SML parser</td><td class="r">23</td><td>SML 쓰기·읽기 왕복, 관대한 문법, 오류 위치, 잘못된 SML 거절</td><td>문자열·바이트 비교, 예외 종류</td></tr>
+<tr><td>6.4</td><td>HSMS: host &lt;-&gt; equipment, raw frames</td><td class="r">23</td><td>Select·Linktest·Separate·Reject, T3·T7·T8, S9F1·F5·F7·F9, 연결 하나, 재접속</td><td>라이브러리끼리 통신 + 손으로 만든 E37 프레임</td></tr>
+<tr><td>6.5</td><td>HSMS: active side -&gt; hand-written equipment</td><td class="r">7</td><td>Active 쪽 Select.req 바이트, Linktest 주기, T6, T5, Separate</td><td>손으로 만든 설비(TCP 리스너)</td></tr>
+<tr><td>6.6</td><td>SxFy catalog: every message gets its reply</td><td class="r">52</td><td>표준 메시지 46개를 보내는 쪽 역할로 전부 보내 회신 SxF(y+1)</td><td>가상 장비 ↔ 가상 호스트</td></tr>
+<tr><td>6.7</td><td>GEM: virtual equipment behavior</td><td class="r">66</td><td>회신 값·ACK 코드, 이벤트·알람 보고와 그 순서, 트레이스, 원격 명령에 따른 상태, PP, S14</td><td>호스트에서 SML로 보내고 회신과 받은 보고 확인</td></tr>
+</tbody>
+</table>
+<h4>판정 방식</h4>
+<ul>
+<li><code>Check(조건, 이름)</code>: 조건이 참이면 PASS. <code>Throws&lt;T&gt;(동작, 이름)</code>: 그 예외가 나야 PASS이고, 출력 이름 뒤에 실제로 난 예외 이름이 붙는다 — 예: <code>rejects truncated data (SecsException)</code>. 예외가 안 나면 <code>(no exception)</code>으로 FAIL.</li>
+<li>기다리는 검사는 조건이 맞을 때까지 20 ms 간격으로 최대 5초 기다린다.</li>
+<li>섹션 하나가 1분을 넘기거나 예상 못 한 예외를 던지면 <code>stopped by ...</code> 실패 하나로 보고하고 다음 섹션으로 넘어간다. 섹션끼리는 독립이다.</li>
+<li>이벤트 처리기 안에서 예외가 나면 <code>SxFy handler threw ...</code> 실패. catalog·GEM 섹션에서 가상 장비나 가상 호스트가 회신을 못 만든 메시지가 오면 <code>... has no reply for SxFy</code> 실패다(보낸 쪽이 T3까지 기다리지 않게 SxF0으로 회신한다). 이 셋은 모두 통과하면 출력되지 않는 숨은 검사다.</li>
+<li>섹션마다 빈 TCP 포트를 새로 잡아 127.0.0.1에서 통신한다. 실행 중인 시뮬레이터·프로그램과 충돌하지 않는다.</li>
+<li>아래 표의 <b>검사 이름</b>은 콘솔에 출력되는 이름 그대로다(정렬용 공백만 줄였다).</li>
+</ul>
+
+<h3 class="sec">6.1 SECS-II format bytes — 22개</h3>
+<p>라이브러리 인코더가 만든 바이트를 SEMI E5 표대로 손으로 쓴 16진수와 비교한다. 인코더와 디코더가 똑같이 틀려 왕복 검사만 통과하는 경우를 막는다.</p>
+<table>
+<thead><tr><th>#</th><th style="width:31%">검사 이름</th><th style="width:22%">인코딩하는 아이템</th><th>기대 바이트 (16진)와 뜻</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td class="name">L -&gt; 0100</td><td><code>&lt;L&gt;</code></td><td><code>01 00</code> — L(형식 0x01), 자식 0개</td></tr>
+<tr><td class="n">2</td><td class="name">L -&gt; 0101A50101</td><td><code>&lt;L &lt;U1 1&gt;&gt;</code></td><td><code>01 01 | A5 01 01</code> — 자식 1개, 그 자식 U1 1</td></tr>
+<tr><td class="n">3</td><td class="name">B -&gt; 210101</td><td><code>&lt;B 0x01&gt;</code></td><td><code>21 01 01</code></td></tr>
+<tr><td class="n">4</td><td class="name">Boolean -&gt; 250101</td><td><code>&lt;BOOLEAN T&gt;</code></td><td><code>25 01 01</code></td></tr>
+<tr><td class="n">5</td><td class="name">A -&gt; 41024142</td><td><code>&lt;A "AB"&gt;</code></td><td><code>41 02 41 42</code></td></tr>
+<tr><td class="n">6</td><td class="name">J -&gt; 450141</td><td><code>&lt;J "A"&gt;</code></td><td><code>45 01 41</code> — JIS-8에서 ASCII 글자는 그대로</td></tr>
+<tr><td class="n">7</td><td class="name">J -&gt; 4501B1</td><td><code>&lt;J "ｱ"&gt;</code></td><td><code>45 01 B1</code> — 반각 가타카나 ｱ(U+FF71) = 0xB1</td></tr>
+<tr><td class="n">8</td><td class="name">C2 -&gt; 490400010041</td><td><code>&lt;C2 "A"&gt;</code></td><td><code>49 04 | 00 01 | 00 41</code> — 문자 집합 1(UCS-2) + UTF-16BE "A"</td></tr>
+<tr><td class="n">9</td><td class="name">I8 -&gt; 6108FFFFFFFFFFFFFFFF</td><td><code>&lt;I8 -1&gt;</code></td><td><code>61 08 FF FF FF FF FF FF FF FF</code> — 2의 보수</td></tr>
+<tr><td class="n">10</td><td class="name">I1 -&gt; 6501FF</td><td><code>&lt;I1 -1&gt;</code></td><td><code>65 01 FF</code></td></tr>
+<tr><td class="n">11</td><td class="name">I2 -&gt; 6902FFFE</td><td><code>&lt;I2 -2&gt;</code></td><td><code>69 02 FF FE</code></td></tr>
+<tr><td class="n">12</td><td class="name">I4 -&gt; 7104FFFFFFFF</td><td><code>&lt;I4 -1&gt;</code></td><td><code>71 04 FF FF FF FF</code></td></tr>
+<tr><td class="n">13</td><td class="name">F8 -&gt; 81083FF0000000000000</td><td><code>&lt;F8 1&gt;</code></td><td><code>81 08 3F F0 00 00 00 00 00 00</code> — IEEE 754 배정밀도 1.0</td></tr>
+<tr><td class="n">14</td><td class="name">F4 -&gt; 91043F800000</td><td><code>&lt;F4 1&gt;</code></td><td><code>91 04 3F 80 00 00</code> — 단정밀도 1.0</td></tr>
+<tr><td class="n">15</td><td class="name">U8 -&gt; A1080000000000000001</td><td><code>&lt;U8 1&gt;</code></td><td><code>A1 08 00 00 00 00 00 00 00 01</code> — 빅 엔디언</td></tr>
+<tr><td class="n">16</td><td class="name">U1 -&gt; A501FF</td><td><code>&lt;U1 255&gt;</code></td><td><code>A5 01 FF</code></td></tr>
+<tr><td class="n">17</td><td class="name">U2 -&gt; A9021234</td><td><code>&lt;U2 0x1234&gt;</code></td><td><code>A9 02 12 34</code></td></tr>
+<tr><td class="n">18</td><td class="name">U4 -&gt; B10400000001</td><td><code>&lt;U4 1&gt;</code></td><td><code>B1 04 00 00 00 01</code></td></tr>
+<tr><td class="n">19</td><td class="name">255 bytes -&gt; 1 length byte</td><td>B 255바이트</td><td><code>21 FF ...</code> — 길이 255는 1바이트</td></tr>
+<tr><td class="n">20</td><td class="name">256 bytes -&gt; 2 length bytes</td><td>B 256바이트</td><td><code>22 01 00 ...</code> — 형식 바이트 하위 2비트 = 2</td></tr>
+<tr><td class="n">21</td><td class="name">65536 bytes -&gt; 3 length bytes</td><td>B 65,536바이트</td><td><code>23 01 00 00 ...</code></td></tr>
+<tr><td class="n">22</td><td class="name">16 MB item is refused on encode (SecsException)</td><td>B 16,777,216바이트</td><td><code>SecsException</code> — 길이가 3바이트 최대 16,777,215를 넘는다</td></tr>
+</tbody>
+</table>
+
+<h3 class="sec">6.2 SECS-II decode — 19개</h3>
+<p>디코딩 검사에 쓰는 <b>모든 포맷 아이템</b>: <code>&lt;L&gt;</code>, <code>&lt;A "Hello"&gt;</code>, 빈 A, <code>&lt;J "x"&gt;</code>, <code>&lt;B 0 255&gt;</code>, <code>&lt;BOOLEAN T F&gt;</code>, I1 −128 127, I2 최솟값, I4 최솟값 0, I8 최댓값, 빈 U1, U2·U4·U8 최댓값, F4 1.5 −0.25, F8 π, 3단 중첩 L, <code>&lt;J "ｱｲｳ abc"&gt;</code>, <code>&lt;C2 "한글 ABC"&gt;</code>을 담은 L.</p>
+<table>
+<thead><tr><th>#</th><th style="width:33%">검사 이름</th><th style="width:27%">입력</th><th>통과 조건</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td class="name">every format survives encode -&gt; decode</td><td>모든 포맷 아이템</td><td>디코딩 후 다시 인코딩한 바이트와 SML이 원본과 같다</td></tr>
+<tr><td class="n">2</td><td class="name">decoded values</td><td>같은 아이템</td><td>[1] "Hello", [13] U8 최댓값, [15] F8 π, [16][0][0] U4 7</td></tr>
+<tr><td class="n">3</td><td class="name">non-ASCII bytes in &lt;A&gt; survive a round trip</td><td><code>41 02 B0 A1</code> (A에 EUC-KR "가" 바이트)</td><td>다시 인코딩하면 같은 바이트 — A는 0x00~0xFF를 그대로 보존</td></tr>
+<tr><td class="n">4</td><td class="name">decoded text: J half-width katakana, C2 in UTF-8</td><td><code>45 02 B1 41</code>, <code>49 05 00 02 ED 95 9C</code></td><td>J → "ｱA", C2(문자 집합 2 = UTF-8) → "한"</td></tr>
+<tr><td class="n">5</td><td class="name">C2 in a character set it cannot read stays as bytes through ToString -&gt; Parse</td><td><code>49 04 00 0A B0 A1</code> (문자 집합 10)</td><td>SML이 <code>&lt;C2 0x00 0x0A 0xB0 0xA1&gt;</code>이고, 그것을 Parse해 인코딩하면 같은 바이트</td></tr>
+<tr><td class="n">6</td><td class="name">C2 in an unknown character set has no text (InvalidOperationException)</td><td>5번 아이템의 <code>GetString()</code></td><td><code>InvalidOperationException</code></td></tr>
+<tr><td class="n">7</td><td class="name">numbers convert across formats (U2 -&gt; uint)</td><td><code>&lt;U2 7&gt;</code> → uint, <code>&lt;U1 1 2&gt;</code> → long[]</td><td>7, [1, 2]</td></tr>
+<tr><td class="n">8</td><td class="name">U4 -&gt; int out of range throws (OverflowException)</td><td><code>&lt;U4 4294967295&gt;</code> → <code>GetValue&lt;int&gt;</code></td><td><code>OverflowException</code></td></tr>
+<tr><td class="n">9</td><td class="name">I1 -&gt; byte negative throws (OverflowException)</td><td><code>&lt;I1 -1&gt;</code> → <code>GetValue&lt;byte&gt;</code></td><td><code>OverflowException</code></td></tr>
+<tr><td class="n">10</td><td class="name">&lt;A&gt; has no numbers (InvalidOperationException)</td><td><code>&lt;A "x"&gt;</code> → <code>GetValue&lt;int&gt;</code></td><td><code>InvalidOperationException</code></td></tr>
+<tr><td class="n">11</td><td class="name">&lt;U4&gt; has no children (InvalidOperationException)</td><td><code>&lt;U4 1&gt;</code> → <code>Items</code></td><td><code>InvalidOperationException</code></td></tr>
+<tr><td class="n">12</td><td class="name">rejects truncated data (SecsException)</td><td><code>41 05 41</code></td><td>길이 5인데 데이터가 1바이트 → <code>SecsException</code></td></tr>
+<tr><td class="n">13</td><td class="name">rejects list count larger than the message (SecsException)</td><td><code>03 FF FF FF</code></td><td>L 자식 16,777,215개인데 데이터 없음 → <code>SecsException</code></td></tr>
+<tr><td class="n">14</td><td class="name">rejects missing length bytes (SecsException)</td><td><code>40</code></td><td>길이 바이트 수가 0인 형식 바이트 → <code>SecsException</code></td></tr>
+<tr><td class="n">15</td><td class="name">rejects U4 data not a multiple of 4 (SecsException)</td><td><code>B1 03 00 00 01</code></td><td>U4인데 3바이트 → <code>SecsException</code></td></tr>
+<tr><td class="n">16</td><td class="name">rejects unknown format code (SecsException)</td><td><code>4D 01 00</code></td><td>8진 23은 E5에 없는 코드(22는 C2) → <code>SecsException</code></td></tr>
+<tr><td class="n">17</td><td class="name">rejects extra bytes after the item (SecsException)</td><td><code>01 00 01 00</code></td><td>아이템 뒤에 바이트가 남음 → <code>SecsException</code></td></tr>
+<tr><td class="n">18</td><td class="name">rejects 100k-deep nesting (no stack overflow) (SecsException)</td><td><code>01</code> × 200,000</td><td>L 중첩 64단 한도 → <code>SecsException</code> (프로세스가 죽지 않음)</td></tr>
+<tr><td class="n">19</td><td class="name">SML text</td><td>S1F3 W <code>&lt;L &lt;U4 1001&gt; &lt;A "ID"&gt;&gt;</code>, S1F1 W</td><td>정확히 <code>S1F3 W</code> / <code>&lt;L [2]</code> / <code>␣␣&lt;U4 1001&gt;</code> / <code>␣␣&lt;A "ID"&gt;</code> / <code>&gt;.</code> 그리고 <code>S1F1 W.</code></td></tr>
+</tbody>
+</table>
+
+<h3 class="sec">6.3 SML parser — 23개</h3>
+<table>
+<thead><tr><th>#</th><th style="width:35%">검사 이름</th><th style="width:33%">입력</th><th>통과 조건</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td class="name">every format survives ToString -&gt; Parse</td><td>모든 포맷 아이템(6.2)의 SML</td><td>다시 읽어 인코딩한 바이트가 원본과 같다</td></tr>
+<tr><td class="n">2</td><td class="name">quotes and control characters are written as 0x.. codes and read back</td><td>A <code>say "hi"</code> + CR LF NUL + é</td><td><code>&lt;A "say " 0x22 "hi" 0x22 0x0D 0x0A 0x00 "é"&gt;</code>로 쓰고, 읽으면 원래 문자열</td></tr>
+<tr><td class="n">3</td><td class="name">S1F3 survives ToString -&gt; Parse</td><td>S1F3 W + 모든 포맷 아이템</td><td>다시 쓴 SML이 같다</td></tr>
+<tr><td class="n">4</td><td class="name">S1F1 survives ToString -&gt; Parse</td><td>S1F1 W (본문 없음)</td><td>같다</td></tr>
+<tr><td class="n">5</td><td class="name">S127F254 survives ToString -&gt; Parse</td><td>S127F254 (최대 Stream, W 없음)</td><td>같다</td></tr>
+<tr><td class="n">6</td><td class="name">lenient item: any case, no [n], 0x hex, TRUE/f/0, character codes</td><td><code>&lt;l &lt;u2 0x10 7&gt; &lt;Boolean TRUE f 0&gt; &lt;A "a" 0x0D "b"&gt; &lt;B&gt; &lt;F4 -1.5e2&gt; &lt;I1 0xFF&gt;&gt;</code></td><td>U2 16 7, BOOLEAN T F F, A "a\rb", 빈 B, F4 −150, I1 −1의 L과 같다</td></tr>
+<tr><td class="n">7</td><td class="name">lenient message: lower case, no '.'</td><td><code>s6f11 w &lt;L&gt;</code></td><td>S6F11 W <code>&lt;L&gt;</code>과 같다</td></tr>
+<tr><td class="n">8</td><td class="name">rejects unknown format &lt;X&gt; (FormatException)</td><td><code>&lt;L</code> 줄바꿈 <code>␣␣&lt;X 1&gt;&gt;</code></td><td><code>FormatException</code></td></tr>
+<tr><td class="n">9</td><td class="name">error names line and column</td><td>같은 입력</td><td>오류 메시지가 <code>SML line 2, column 4:</code>로 시작</td></tr>
+<tr><td class="n">10</td><td class="name">rejects U1 out of range (FormatException)</td><td><code>&lt;U1 256&gt;</code></td><td rowspan="9">모두 <code>FormatException</code>. 15번: A는 1바이트 글자만 — 한글은 C2로 쓴다. 16번: J는 0xFF 이하 글자와 반각 가타카나만. 18번: L 중첩 64단 한도</td></tr>
+<tr><td class="n">11</td><td class="name">rejects fraction in U4 (FormatException)</td><td><code>&lt;U4 1.5&gt;</code></td></tr>
+<tr><td class="n">12</td><td class="name">rejects [2] with one child (FormatException)</td><td><code>&lt;L [2] &lt;U1 1&gt;&gt;</code></td></tr>
+<tr><td class="n">13</td><td class="name">rejects missing '&gt;' (FormatException)</td><td><code>&lt;L &lt;A "x"&gt;</code></td></tr>
+<tr><td class="n">14</td><td class="name">rejects unclosed string (FormatException)</td><td><code>&lt;A "x&gt;</code></td></tr>
+<tr><td class="n">15</td><td class="name">rejects character wider than one byte (FormatException)</td><td><code>&lt;A "한"&gt;</code></td></tr>
+<tr><td class="n">16</td><td class="name">rejects J character that is not JIS-8 (FormatException)</td><td><code>&lt;J "한"&gt;</code></td></tr>
+<tr><td class="n">17</td><td class="name">rejects two items (FormatException)</td><td><code>&lt;U1 1&gt; &lt;U1 2&gt;</code></td></tr>
+<tr><td class="n">18</td><td class="name">rejects 100k-deep nesting (no stack overflow) (FormatException)</td><td><code>&lt;L </code> × 100,000</td></tr>
+<tr><td class="n">19</td><td class="name">rejects message 'S1X3' (FormatException)</td><td><code>S1X3</code></td><td rowspan="5"><code>SecsMessage.Parse</code>가 모두 <code>FormatException</code>: 헤더 문법, Stream 0~127, Function 0~255, W 두 번, 메시지 헤더 없음</td></tr>
+<tr><td class="n">20</td><td class="name">rejects message 'S128F1' (FormatException)</td><td><code>S128F1</code></td></tr>
+<tr><td class="n">21</td><td class="name">rejects message 'S1F256' (FormatException)</td><td><code>S1F256</code></td></tr>
+<tr><td class="n">22</td><td class="name">rejects message 'S1F3 W W' (FormatException)</td><td><code>S1F3 W W</code></td></tr>
+<tr><td class="n">23</td><td class="name">rejects message '&lt;U1 1&gt;' (FormatException)</td><td><code>&lt;U1 1&gt;</code></td></tr>
+</tbody>
+</table>
+
+<h3 class="sec">6.4 HSMS: host &lt;-&gt; equipment, raw frames — 23개</h3>
+<p>라이브러리 Host와 Equipment를 127.0.0.1에서 연결한 뒤, 같은 Equipment에 <b>손으로 만든 SEMI E37 프레임</b>을 보낸다. 같은 코드끼리만 통신시키면 양쪽이 똑같이 틀려도 통과하기 때문에, 바이트는 라이브러리 인코더를 쓰지 않고 직접 만든다.</p>
+<ul>
+<li><b>Equipment</b>: Passive, <code>IsEquipment</code>, Device ID 1, T3 1 s, T7 0.5 s, T8 0.5 s. 처리기: S1F1 → S1F2 <code>&lt;L &lt;A "MDLN"&gt; &lt;A "1.0"&gt;&gt;</code>, S1F3 → 일부러 무응답, 그 밖 → S9F5 <code>&lt;B MHEAD&gt;</code>.</li>
+<li><b>Host</b>: Active, Device ID 1, T3 1 s, T5 0.2 s, T6 0.5 s, Linktest 0.2 s. 처리기: S6F11 → S6F12 <code>&lt;B 0&gt;</code>, S5F1 → 일부러 무응답.</li>
+<li>프레임 = 길이 4바이트 + 헤더 10바이트(Session ID 2, Byte2, Byte3, PType, SType, System Bytes 4) + 본문. 아래 16진수는 이 순서로 띄어 썼다. SType: 0 데이터, 1/2 Select.req/rsp, 3 Deselect.req, 5/6 Linktest.req/rsp, 7 Reject.req, 9 Separate.req.</li>
+</ul>
+<table>
+<thead><tr><th>#</th><th style="width:31%">검사 이름</th><th style="width:30%">보내는 것 / 하는 일</th><th>통과 조건</th></tr></thead>
+<tbody>
+<tr class="group"><td colspan="4">라이브러리 Host ↔ 라이브러리 Equipment</td></tr>
+<tr><td class="n">1</td><td class="name">both sides reach Selected</td><td>Equipment, Host 순서로 Start</td><td>5초 안에 양쪽 State = Selected</td></tr>
+<tr><td class="n">2</td><td class="name">host S1F1 W -&gt; equipment S1F2</td><td>Host <code>S1F1 W</code></td><td>회신 S1F2, 첫 아이템 "MDLN"</td></tr>
+<tr><td class="n">3</td><td class="name">equipment S6F11 W -&gt; host S6F12</td><td>Equipment <code>S6F11 W &lt;L &lt;U4 1&gt; &lt;U4 100&gt; &lt;L&gt;&gt;</code></td><td>회신 S6F12 <code>&lt;B 0&gt;</code></td></tr>
+<tr><td class="n">4</td><td class="name">no reply -&gt; TimeoutException after T3</td><td>Host <code>S1F3 W &lt;L&gt;</code> (Equipment가 일부러 무응답)</td><td><code>TimeoutException</code>, 0.9초 이상 지난 뒤(T3 = 1 s)</td></tr>
+<tr><td class="n">5</td><td class="name">equipment T3 timeout</td><td>Equipment <code>S5F1 W &lt;L &lt;B 0x80&gt; &lt;U4 1&gt; &lt;A "ALARM"&gt;&gt;</code> (Host가 일부러 무응답)</td><td>Equipment 쪽 <code>TimeoutException</code></td></tr>
+<tr><td class="n">6</td><td class="name">equipment reports its T3 timeout as S9F9 &lt;SHEAD of S5F1 W&gt;</td><td>(5번의 결과)</td><td>Host가 S9F9를 받고, 본문 SHEAD의 3~4번째 바이트가 <code>85 01</code>(S5 + W-bit, F1)</td></tr>
+<tr><td class="n">7</td><td class="name">handler answers unknown S7F99 with S9F5 &lt;MHEAD&gt;</td><td>Host <code>S7F99 W</code></td><td>Equipment 처리기가 보낸 S9F5를 받고, MHEAD의 Function 바이트가 99</td></tr>
+<tr><td class="n">8</td><td class="name">a second connection is dropped (HSMS-SS: one at a time)</td><td>연결 중에 TCP 연결을 하나 더 맺는다</td><td>새 연결이 3초 안에 닫힌다</td></tr>
+<tr><td class="n">9</td><td class="name">linktest every 200 ms kept the link</td><td>(위 검사 동안 0.2초마다 Linktest)</td><td>Host가 계속 Selected</td></tr>
+<tr><td class="n">10</td><td class="name">host Stop -&gt; equipment NotConnected</td><td>Host <code>StopAsync</code> (Separate.req)</td><td>Equipment State = NotConnected</td></tr>
+<tr><td class="n">11</td><td class="name">StateChanged: Connected, Selected, NotConnected</td><td>Host의 StateChanged 기록</td><td>정확히 Connected → Selected → NotConnected</td></tr>
+<tr class="group"><td colspan="4">손으로 만든 E37 프레임 → 라이브러리 Equipment</td></tr>
+<tr><td class="n">12</td><td class="name">Select.req -&gt; Select.rsp(0)</td><td><code>0000000A FFFF 00 00 00 01 0000000B</code></td><td>받은 프레임이 정확히 <code>0000000A FFFF 00 00 00 02 0000000B</code></td></tr>
+<tr><td class="n">13</td><td class="name">Linktest.req -&gt; Linktest.rsp</td><td><code>0000000A FFFF 00 00 00 05 0000000C</code></td><td><code>0000000A FFFF 00 00 00 06 0000000C</code></td></tr>
+<tr><td class="n">14</td><td class="name">Deselect.req (not in HSMS-SS) -&gt; Reject.req(1)</td><td><code>0000000A FFFF 00 00 00 03 0000000D</code></td><td><code>0000000A FFFF 03 01 00 07 0000000D</code> — Byte2 = 거절한 SType 3, Byte3 = 사유 1</td></tr>
+<tr><td class="n">15</td><td class="name">S1F1 W -&gt; S1F2 echoes session ID and system bytes</td><td><code>0000000A 0001 81 01 00 00 0000000E</code> (S1F1 W)</td><td>회신 헤더 <code>0001 01 02 00 00 0000000E</code> — Session ID·System Bytes가 같다</td></tr>
+<tr><td class="n">16</td><td class="name">wrong device ID -&gt; S9F1 &lt;MHEAD&gt;</td><td><code>0000000A 0002 81 01 00 00 0000000F</code> (Session ID 2)</td><td>S9F1(<code>0001 09 01</code>), 본문 <code>21 0A</code> + 받은 헤더 <code>0002 81 01 00 00 0000000F</code></td></tr>
+<tr><td class="n">17</td><td class="name">broken body -&gt; S9F7 &lt;MHEAD&gt;</td><td><code>0000000D 0001 81 01 00 00 00000010</code> + 본문 <code>41 05 41</code></td><td>S9F7(<code>0001 09 07</code>), 본문 <code>21 0A</code> + <code>0001 81 01 00 00 00000010</code></td></tr>
+<tr><td class="n">18</td><td class="name">Separate.req -&gt; connection closed</td><td><code>0000000A FFFF 00 00 00 09 00000011</code></td><td>Equipment가 연결을 닫는다</td></tr>
+<tr class="group"><td colspan="4">새 연결로 시간 제한 확인 (T7 = T8 = 0.5 s)</td></tr>
+<tr><td class="n">19</td><td class="name">data before Select -&gt; Reject.req(4)</td><td>Select 없이 <code>0000000A 0001 81 01 00 00 00000015</code></td><td><code>0000000A 0001 00 04 00 07 00000015</code> — 사유 4 = Selected 아님</td></tr>
+<tr><td class="n">20</td><td class="name">stalled message -&gt; closed after T8</td><td>Select 뒤 S1F1 프레임의 앞 9바이트만 보내고 멈춘다</td><td>0.4초 이상 지난 뒤 연결이 닫힌다</td></tr>
+<tr><td class="n">21</td><td class="name">no Select.req -&gt; closed after T7</td><td>접속만 하고 아무것도 보내지 않는다</td><td>0.4초 이상 지난 뒤 연결이 닫힌다</td></tr>
+<tr class="group"><td colspan="4">재시작</td></tr>
+<tr><td class="n">22</td><td class="name">host restarts and selects again</td><td>멈췄던 Host를 다시 <code>Start</code></td><td>양쪽 Selected</td></tr>
+<tr><td class="n">23</td><td class="name">messages flow after reconnect</td><td>Host <code>S1F1 W</code></td><td>회신 S1F2</td></tr>
+</tbody>
+</table>
+
+<h3 class="sec">6.5 HSMS: active side -&gt; hand-written equipment — 7개</h3>
+<p>Active 쪽이 보내는 바이트를 확인한다. 설비는 라이브러리가 아니라 TCP 리스너로 프레임을 직접 읽고 쓰는 <b>손으로 만든 설비</b>다. Host 설정: Active, Device ID 1, T5 0.2 s, T6 0.5 s, Linktest 0.2 s.</p>
+<table>
+<thead><tr><th>#</th><th style="width:33%">검사 이름</th><th style="width:28%">손 설비가 하는 일</th><th>통과 조건</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td class="name">Select.req: length 10, session 0xFFFF, SType 1</td><td>Host의 첫 프레임을 읽는다</td><td><code>0000000A FFFF 00 00 00 01</code> + System Bytes</td></tr>
+<tr><td class="n">2</td><td class="name">Select.rsp(0) -&gt; Selected</td><td>Select.rsp(0)을 보낸다</td><td>Host State = Selected</td></tr>
+<tr><td class="n">3</td><td class="name">Linktest.req every LinktestInterval</td><td>다음 프레임을 기다린다</td><td>SType 5 (Linktest.req)</td></tr>
+<tr><td class="n">4</td><td class="name">Linktest.rsp accepted -&gt; next Linktest.req</td><td>Linktest.rsp를 보낸다</td><td>다음 Linktest.req가 온다 (응답을 받아들였다)</td></tr>
+<tr><td class="n">5</td><td class="name">no Linktest.rsp -&gt; disconnect after T6</td><td>이번에는 응답하지 않는다</td><td>0.4초 이상 지난 뒤 Host가 연결을 닫는다 (T6 = 0.5 s)</td></tr>
+<tr><td class="n">6</td><td class="name">reconnects after T5</td><td>다음 접속을 기다린다</td><td>Host가 다시 접속해 온다 (T5 = 0.2 s)</td></tr>
+<tr><td class="n">7</td><td class="name">Stop sends Separate.req</td><td>Select를 마친 뒤 Host가 <code>StopAsync</code></td><td>진행 중이던 Linktest.req 다음에 Separate.req(SType 9)가 온다</td></tr>
+</tbody>
+</table>
+
+<h3 class="sec newpage">6.6 SxFy catalog: every message gets its reply — 52개</h3>
+<p>가상 장비(Passive, <code>IsEquipment</code>)와 가상 호스트(Active)를 연결하고(T3 3 s), 표준 메시지 목록(4.1)의 모든 메시지를 <b>보내는 쪽 역할로</b> 목록 순서대로 보낸다. H-&gt;E는 가상 장비가, E-&gt;H는 가상 호스트가 회신한다. 통과 조건은 회신이 와서 <b>같은 Stream, Function + 1</b>인 것이다(값은 6.7에서 확인). 양쪽이 보내는 메시지는 H-&gt;E, E-&gt;H 두 번 검사한다. 회신을 못 만드는 메시지가 하나라도 있으면 이 섹션이 실패하므로, 목록에 메시지를 추가하면 회신도 반드시 만들어야 한다.</p>
+<p class="small">같은 가상 장비에 순서대로 보내므로 상태가 이어진다: S1F15(OFF-LINE) 바로 뒤의 S1F17(ON-LINE)이 온라인으로 되돌려 다음 메시지들도 정상 회신되고, S2F23은 1초마다 S6F1을, S2F41 START는 이벤트 S6F11을 일으킨다(가상 호스트가 회신).</p>
+<table>
+<thead><tr><th>#</th><th style="width:24%">검사 이름</th><th style="width:42%">보내는 메시지 (MessageCatalog 예제 SML)</th><th>표준 이름 · 회신</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td class="name">equipment establishes communication by itself (S1F13 -&gt; S1F14)</td><td class="sml">(연결만) 가상 장비가 Selected 직후 S1F13 W &lt;L &lt;A "SIMULATOR"&gt; &lt;A "1.0"&gt;&gt;</td><td>가상 호스트 COMMACK 0 → 5초 안에 가상 장비가 통신 확립(COMMUNICATING)</td></tr>
+<tr class="group"><td colspan="4">S1 Equipment Status</td></tr>
+<tr><td class="n">2</td><td class="name">H-&gt;E S1F1 W -&gt; S1F2</td><td class="sml">S1F1 W</td><td>Are You There · <code>&lt;L "SIMULATOR" "1.0"&gt;</code></td></tr>
+<tr><td class="n">3</td><td class="name">E-&gt;H S1F1 W -&gt; S1F2</td><td class="sml">S1F1 W</td><td>가상 호스트 · 빈 <code>&lt;L&gt;</code></td></tr>
+<tr><td class="n">4</td><td class="name">H-&gt;E S1F3 W -&gt; S1F4</td><td class="sml">S1F3 W &lt;L &lt;U4 2&gt; &lt;U4 3&gt; &lt;U4 4&gt; &lt;U4 8&gt;&gt;</td><td>Selected Equipment Status · SV 값 4개</td></tr>
+<tr><td class="n">5</td><td class="name">H-&gt;E S1F11 W -&gt; S1F12</td><td class="sml">S1F11 W &lt;L&gt;</td><td>SV Namelist · SV 10개 이름·단위</td></tr>
+<tr><td class="n">6</td><td class="name">H-&gt;E S1F13 W -&gt; S1F14</td><td class="sml">S1F13 W &lt;L&gt;</td><td>Establish Communications · <code>&lt;L COMMACK &lt;L MDLN SOFTREV&gt;&gt;</code></td></tr>
+<tr><td class="n">7</td><td class="name">E-&gt;H S1F13 W -&gt; S1F14</td><td class="sml">S1F13 W &lt;L &lt;A "SIMULATOR"&gt; &lt;A "1.0"&gt;&gt;</td><td>가상 호스트 · <code>&lt;L &lt;B 0&gt; &lt;L&gt;&gt;</code></td></tr>
+<tr><td class="n">8</td><td class="name">H-&gt;E S1F15 W -&gt; S1F16</td><td class="sml">S1F15 W</td><td>Request OFF-LINE · OFLACK 0, 이후 HOST OFF-LINE</td></tr>
+<tr><td class="n">9</td><td class="name">H-&gt;E S1F17 W -&gt; S1F18</td><td class="sml">S1F17 W</td><td>Request ON-LINE · ONLACK 0(다시 온라인)</td></tr>
+<tr><td class="n">10</td><td class="name">H-&gt;E S1F21 W -&gt; S1F22</td><td class="sml">S1F21 W &lt;L&gt;</td><td>DV Namelist · DV 3개</td></tr>
+<tr><td class="n">11</td><td class="name">H-&gt;E S1F23 W -&gt; S1F24</td><td class="sml">S1F23 W &lt;L&gt;</td><td>CE Namelist · 이벤트 11개와 유효한 DV</td></tr>
+<tr class="group"><td colspan="4">S2 Equipment Control and Diagnostics</td></tr>
+<tr><td class="n">12</td><td class="name">H-&gt;E S2F13 W -&gt; S2F14</td><td class="sml">S2F13 W &lt;L &lt;U4 202&gt; &lt;U4 203&gt;&gt;</td><td>Equipment Constant Request · EC 값 2개</td></tr>
+<tr><td class="n">13</td><td class="name">H-&gt;E S2F15 W -&gt; S2F16</td><td class="sml">S2F15 W &lt;L &lt;L &lt;U4 202&gt; &lt;F4 30&gt;&gt;&gt;</td><td>New Equipment Constant · EAC</td></tr>
+<tr><td class="n">14</td><td class="name">H-&gt;E S2F17 W -&gt; S2F18</td><td class="sml">S2F17 W</td><td>Date and Time Request · TIME (EC 200 형식)</td></tr>
+<tr><td class="n">15</td><td class="name">E-&gt;H S2F17 W -&gt; S2F18</td><td class="sml">S2F17 W</td><td>가상 호스트 · 지금 시각 16자리</td></tr>
+<tr><td class="n">16</td><td class="name">H-&gt;E S2F23 W -&gt; S2F24</td><td class="sml">S2F23 W &lt;L &lt;U4 1&gt; &lt;A "000001"&gt; &lt;U4 5&gt; &lt;U4 1&gt; &lt;L &lt;U4 8&gt; &lt;U4 9&gt;&gt;&gt;</td><td>Trace Initialize · TIAACK (1초마다 5번 S6F1)</td></tr>
+<tr><td class="n">17</td><td class="name">H-&gt;E S2F25 W -&gt; S2F26</td><td class="sml">S2F25 W &lt;B 0x01 0x02 0x03&gt;</td><td>Loopback Diagnostic · 같은 바이트</td></tr>
+<tr><td class="n">18</td><td class="name">H-&gt;E S2F29 W -&gt; S2F30</td><td class="sml">S2F29 W &lt;L&gt;</td><td>EC Namelist · EC 4개 이름·최소·최대·기본·단위</td></tr>
+<tr><td class="n">19</td><td class="name">H-&gt;E S2F31 W -&gt; S2F32</td><td class="sml">S2F31 W &lt;A "2026010112000000"&gt;</td><td>Date and Time Set · TIACK</td></tr>
+<tr><td class="n">20</td><td class="name">H-&gt;E S2F33 W -&gt; S2F34</td><td class="sml">S2F33 W &lt;L &lt;U4 1&gt; &lt;L &lt;L &lt;U4 1&gt; &lt;L &lt;U4 3&gt; &lt;U4 4&gt; &lt;U4 10&gt;&gt;&gt;&gt;&gt;</td><td>Define Report · DRACK</td></tr>
+<tr><td class="n">21</td><td class="name">H-&gt;E S2F35 W -&gt; S2F36</td><td class="sml">S2F35 W &lt;L &lt;U4 1&gt; &lt;L &lt;L &lt;U4 310&gt; &lt;L &lt;U4 1&gt;&gt;&gt; &lt;L &lt;U4 315&gt; &lt;L &lt;U4 1&gt;&gt;&gt;&gt;&gt;</td><td>Link Event Report · LRACK</td></tr>
+<tr><td class="n">22</td><td class="name">H-&gt;E S2F37 W -&gt; S2F38</td><td class="sml">S2F37 W &lt;L &lt;BOOLEAN T&gt; &lt;L&gt;&gt;</td><td>Enable/Disable Event Report · ERACK</td></tr>
+<tr><td class="n">23</td><td class="name">H-&gt;E S2F41 W -&gt; S2F42</td><td class="sml">S2F41 W &lt;L &lt;A "START"&gt; &lt;L&gt;&gt;</td><td>Host Command Send · <code>&lt;L HCACK &lt;L&gt;&gt;</code></td></tr>
+<tr><td class="n">24</td><td class="name">H-&gt;E S2F49 W -&gt; S2F50</td><td class="sml">S2F49 W &lt;L &lt;U4 0&gt; &lt;A ""&gt; &lt;A "PP-SELECT"&gt; &lt;L &lt;L &lt;A "PPID"&gt; &lt;A "PP002"&gt;&gt;&gt;&gt;</td><td>Enhanced Remote Command · S2F41과 같은 HCACK 규칙</td></tr>
+<tr class="group"><td colspan="4">S5 Exception (Alarm) Reporting</td></tr>
+<tr><td class="n">25</td><td class="name">E-&gt;H S5F1 W -&gt; S5F2</td><td class="sml">S5F1 W &lt;L &lt;B 0x84&gt; &lt;U4 1&gt; &lt;A "Chamber temperature high"&gt;&gt;</td><td>Alarm Report Send · 가상 호스트 ACKC5 0</td></tr>
+<tr><td class="n">26</td><td class="name">H-&gt;E S5F3 W -&gt; S5F4</td><td class="sml">S5F3 W &lt;L &lt;B 0x80&gt; &lt;U4 1&gt;&gt;</td><td>Enable/Disable Alarm · ACKC5</td></tr>
+<tr><td class="n">27</td><td class="name">H-&gt;E S5F5 W -&gt; S5F6</td><td class="sml">S5F5 W &lt;U4&gt;</td><td>List Alarms · <code>&lt;L &lt;L ALCD ALID ALTX&gt;...&gt;</code></td></tr>
+<tr><td class="n">28</td><td class="name">H-&gt;E S5F7 W -&gt; S5F8</td><td class="sml">S5F7 W</td><td>List Enabled Alarms</td></tr>
+<tr class="group"><td colspan="4">S6 Data Collection</td></tr>
+<tr><td class="n">29</td><td class="name">E-&gt;H S6F1 W -&gt; S6F2</td><td class="sml">S6F1 W &lt;L &lt;U4 1&gt; &lt;U4 1&gt; &lt;A "2026010112000000"&gt; &lt;L &lt;F4 25&gt; &lt;F4 760&gt;&gt;&gt;</td><td>Trace Data Send · 가상 호스트 ACKC6 0</td></tr>
+<tr><td class="n">30</td><td class="name">E-&gt;H S6F11 W -&gt; S6F12</td><td class="sml">S6F11 W &lt;L &lt;U4 1&gt; &lt;U4 310&gt; &lt;L &lt;L &lt;U4 1&gt; &lt;L &lt;U1 2&gt; &lt;A "PP001"&gt; &lt;U4 0&gt;&gt;&gt;&gt;&gt;</td><td>Event Report Send · 가상 호스트 ACKC6 0</td></tr>
+<tr><td class="n">31</td><td class="name">H-&gt;E S6F15 W -&gt; S6F16</td><td class="sml">S6F15 W &lt;U4 310&gt;</td><td>Event Report Request · S6F11과 같은 구조</td></tr>
+<tr><td class="n">32</td><td class="name">H-&gt;E S6F19 W -&gt; S6F20</td><td class="sml">S6F19 W &lt;U4 1&gt;</td><td>Individual Report Request · <code>&lt;L V...&gt;</code></td></tr>
+<tr class="group"><td colspan="4">S7 Process Program Management</td></tr>
+<tr><td class="n">33</td><td class="name">H-&gt;E S7F1 W -&gt; S7F2</td><td class="sml">S7F1 W &lt;L &lt;A "PP003"&gt; &lt;U4 64&gt;&gt;</td><td>Process Program Load Inquire · PPGNT</td></tr>
+<tr><td class="n">34</td><td class="name">E-&gt;H S7F1 W -&gt; S7F2</td><td class="sml">S7F1 W &lt;L &lt;A "PP003"&gt; &lt;U4 64&gt;&gt;</td><td>가상 호스트 · PPGNT 0</td></tr>
+<tr><td class="n">35</td><td class="name">H-&gt;E S7F3 W -&gt; S7F4</td><td class="sml">S7F3 W &lt;L &lt;A "PP003"&gt; &lt;B 0x10 0x20 0x30 0x40&gt;&gt;</td><td>Process Program Send · ACKC7</td></tr>
+<tr><td class="n">36</td><td class="name">E-&gt;H S7F3 W -&gt; S7F4</td><td class="sml">S7F3 W &lt;L &lt;A "PP003"&gt; &lt;B 0x10 0x20 0x30 0x40&gt;&gt;</td><td>가상 호스트 · 저장하고 ACKC7 0</td></tr>
+<tr><td class="n">37</td><td class="name">H-&gt;E S7F5 W -&gt; S7F6</td><td class="sml">S7F5 W &lt;A "PP001"&gt;</td><td>Process Program Request · <code>&lt;L PPID PPBODY&gt;</code></td></tr>
+<tr><td class="n">38</td><td class="name">E-&gt;H S7F5 W -&gt; S7F6</td><td class="sml">S7F5 W &lt;A "PP001"&gt;</td><td>가상 호스트 · 저장한 PP 또는 빈 <code>&lt;L&gt;</code></td></tr>
+<tr><td class="n">39</td><td class="name">H-&gt;E S7F17 W -&gt; S7F18</td><td class="sml">S7F17 W &lt;L &lt;A "PP003"&gt;&gt;</td><td>Delete Process Program · ACKC7</td></tr>
+<tr><td class="n">40</td><td class="name">H-&gt;E S7F19 W -&gt; S7F20</td><td class="sml">S7F19 W</td><td>Current EPPD Request · PP 목록</td></tr>
+<tr><td class="n">41</td><td class="name">H-&gt;E S7F23 W -&gt; S7F24</td><td class="sml">S7F23 W &lt;L &lt;A "FPP001"&gt; &lt;A "SIMULATOR"&gt; &lt;A "1.0"&gt; &lt;L &lt;L &lt;U2 1&gt; &lt;L &lt;A "TEMP"&gt; &lt;F4 25&gt;&gt;&gt; &lt;L &lt;U2 2&gt; &lt;L &lt;U4 60&gt;&gt;&gt;&gt;&gt;</td><td>Formatted Process Program Send · ACKC7</td></tr>
+<tr><td class="n">42</td><td class="name">H-&gt;E S7F25 W -&gt; S7F26</td><td class="sml">S7F25 W &lt;A "FPP001"&gt;</td><td>Formatted Process Program Request · S7F23과 같은 구조</td></tr>
+<tr class="group"><td colspan="4">S10 Terminal Services</td></tr>
+<tr><td class="n">43</td><td class="name">E-&gt;H S10F1 W -&gt; S10F2</td><td class="sml">S10F1 W &lt;L &lt;B 0&gt; &lt;A "Operator call"&gt;&gt;</td><td>Terminal Request · 가상 호스트 ACKC10 0</td></tr>
+<tr><td class="n">44</td><td class="name">H-&gt;E S10F3 W -&gt; S10F4</td><td class="sml">S10F3 W &lt;L &lt;B 0&gt; &lt;A "Hello from host"&gt;&gt;</td><td>Terminal Display, Single · ACKC10</td></tr>
+<tr><td class="n">45</td><td class="name">H-&gt;E S10F5 W -&gt; S10F6</td><td class="sml">S10F5 W &lt;L &lt;B 0&gt; &lt;L &lt;A "Line 1"&gt; &lt;A "Line 2"&gt;&gt;&gt;</td><td>Terminal Display, Multi-Block · ACKC10</td></tr>
+<tr><td class="n">46</td><td class="name">H-&gt;E S10F9 W -&gt; S10F10</td><td class="sml">S10F9 W &lt;A "Broadcast message"&gt;</td><td>Broadcast · ACKC10</td></tr>
+<tr class="group"><td colspan="4">S14 Object Services (E39)</td></tr>
+<tr><td class="n">47</td><td class="name">H-&gt;E S14F1 W -&gt; S14F2</td><td class="sml">S14F1 W &lt;L &lt;A ""&gt; &lt;A "Carrier"&gt; &lt;L&gt; &lt;L&gt; &lt;L &lt;A "Capacity"&gt; &lt;A "SubstrateCount"&gt; &lt;A "Usage"&gt;&gt;&gt;</td><td>GetAttr · 오브젝트별 속성 + <code>&lt;L OBJACK &lt;L errors&gt;&gt;</code></td></tr>
+<tr><td class="n">48</td><td class="name">H-&gt;E S14F3 W -&gt; S14F4</td><td class="sml">S14F3 W &lt;L &lt;A ""&gt; &lt;A "Carrier"&gt; &lt;L &lt;A "CARRIER-01"&gt;&gt; &lt;L &lt;L &lt;A "Usage"&gt; &lt;A "TEST"&gt;&gt;&gt;&gt;</td><td>SetAttr · OBJACK</td></tr>
+<tr><td class="n">49</td><td class="name">H-&gt;E S14F5 W -&gt; S14F6</td><td class="sml">S14F5 W &lt;A ""&gt;</td><td>GetType · 오브젝트 종류 3개</td></tr>
+<tr><td class="n">50</td><td class="name">H-&gt;E S14F7 W -&gt; S14F8</td><td class="sml">S14F7 W &lt;L &lt;A ""&gt; &lt;L&gt;&gt;</td><td>GetAttrName · 종류별 속성 이름</td></tr>
+<tr><td class="n">51</td><td class="name">H-&gt;E S14F9 W -&gt; S14F10</td><td class="sml">S14F9 W &lt;L &lt;A ""&gt; &lt;A "ControlJob"&gt; &lt;L &lt;L &lt;A "ObjID"&gt; &lt;A "CJ-001"&gt;&gt; &lt;L &lt;A "ProcessOrderMgmt"&gt; &lt;U1 1&gt;&gt;&gt;&gt;</td><td>Create Object · OBJSPEC "ControlJob:CJ-001" + OBJACK</td></tr>
+<tr><td class="n">52</td><td class="name">H-&gt;E S14F11 W -&gt; S14F12</td><td class="sml">S14F11 W &lt;L &lt;A "ControlJob:CJ-001"&gt; &lt;L&gt;&gt;</td><td>Delete Object · OBJACK</td></tr>
+</tbody>
+</table>
+
+<h3 class="sec newpage">6.7 GEM: virtual equipment behavior — 66개</h3>
+<p>새 가상 장비와 가상 호스트를 연결하고(6.6과 같은 구성), 호스트 쪽에서 SML 메시지를 보내 <b>회신 값</b>과 호스트가 받은 <b>보고</b>(S6F11 이벤트, S5F1 알람, S6F1 트레이스)를 확인한다. 검사는 위에서 아래로 이어지므로 앞 검사가 바꾼 상태를 뒤 검사가 쓴다. "ACK"는 1바이트 B 회신 값, "HCACK"는 S2F41 회신의 첫 값이다. 이벤트는 CEID(4.2 표)로 센다.</p>
+<table>
+<thead><tr><th>#</th><th style="width:30%">검사 이름</th><th style="width:35%">보내는 것 / 하는 일</th><th>통과 조건</th></tr></thead>
+<tbody>
+<tr class="group"><td colspan="4">통신과 상태 변수</td></tr>
+<tr><td class="n">1</td><td class="name">connect -&gt; equipment S1F13, host COMMACK 0 -&gt; communicating</td><td>연결만 한다</td><td>호스트가 장비의 S1F13을 받고, COMMACK 0 회신 뒤 장비가 통신 확립</td></tr>
+<tr><td class="n">2</td><td class="name">S1F3: ControlState 5, ProcessState IDLE, PPExecName, unknown SVID -&gt; &lt;L&gt;</td><td><code>S1F3 W &lt;L &lt;U4 2&gt; &lt;U4 3&gt; &lt;U4 4&gt; &lt;U4 999&gt;&gt;</code></td><td>값 4개: U1 5(ONLINE REMOTE), U1 1(IDLE), A "PP001", 빈 <code>&lt;L&gt;</code>(모르는 SVID)</td></tr>
+<tr><td class="n">3</td><td class="name">S1F3 &lt;L&gt; -&gt; all 10 SVs</td><td><code>S1F3 W &lt;L&gt;</code></td><td>값 10개</td></tr>
+<tr><td class="n">4</td><td class="name">S1F11 -&gt; SV name and units</td><td><code>S1F11 W &lt;L &lt;U4 8&gt;&gt;</code></td><td>"ChamberTemperature", "degC"</td></tr>
+<tr><td class="n">5</td><td class="name">S1F23 ProcessProgramChanged -&gt; its 2 DVs</td><td><code>S1F23 W &lt;L &lt;U4 321&gt;&gt;</code></td><td>유효한 DV 2개 (100, 101)</td></tr>
+<tr class="group"><td colspan="4">장비 상수 · 시계 · 루프백</td></tr>
+<tr><td class="n">6</td><td class="name">S2F15 TemperatureSetpoint 30 -&gt; EAC 0</td><td><code>S2F15 W &lt;L &lt;L &lt;U4 202&gt; &lt;F4 30&gt;&gt;&gt;</code></td><td>EAC 0</td></tr>
+<tr><td class="n">7</td><td class="name">S2F15 unknown ECID -&gt; EAC 1</td><td><code>S2F15 W &lt;L &lt;L &lt;U4 999&gt; &lt;U4 1&gt;&gt;&gt;</code></td><td>EAC 1</td></tr>
+<tr><td class="n">8</td><td class="name">S2F15 one value out of range -&gt; EAC 3</td><td>202 = 99(범위 안), 203 = 0(범위 1~3600 밖)을 한 메시지로</td><td>EAC 3</td></tr>
+<tr><td class="n">9</td><td class="name">S2F13: rejected S2F15 changed nothing, unknown ECID -&gt; &lt;L&gt;</td><td><code>S2F13 W &lt;L &lt;U4 202&gt; &lt;U4 999&gt;&gt;</code></td><td>202는 30 그대로(8번은 아무것도 안 바꿈), 999는 빈 <code>&lt;L&gt;</code></td></tr>
+<tr><td class="n">10</td><td class="name">S2F29 -&gt; EC name, min, max, default, units</td><td><code>S2F29 W &lt;L &lt;U4 201&gt;&gt;</code></td><td>이름 "EstablishCommunicationsTimeout", 최대 120</td></tr>
+<tr><td class="n">11</td><td class="name">S2F31 sets the clock, S2F17 reads it back</td><td><code>S2F31 W &lt;A "2030010112000000"&gt;</code>, 이어서 <code>S2F17 W</code></td><td>TIACK 0, 읽은 시각이 "20300101"로 시작</td></tr>
+<tr><td class="n">12</td><td class="name">S2F31 bad time -&gt; TIACK 1</td><td><code>S2F31 W &lt;A "20301301"&gt;</code></td><td>TIACK 1</td></tr>
+<tr><td class="n">13</td><td class="name">S2F25 loopback echoes the bytes</td><td><code>S2F25 W &lt;B 0x01 0xFF&gt;</code></td><td>회신 <code>&lt;B 0x01 0xFF&gt;</code></td></tr>
+<tr class="group"><td colspan="4">트레이스</td></tr>
+<tr><td class="n">14</td><td class="name">S2F23 period 0 -&gt; TIAACK 3</td><td>주기 DSPER <code>"000000"</code></td><td>TIAACK 3</td></tr>
+<tr><td class="n">15</td><td class="name">S2F23 unknown SVID -&gt; TIAACK 4</td><td>SVID 999</td><td>TIAACK 4</td></tr>
+<tr><td class="n">16</td><td class="name">S2F23 3 samples every 100 ms -&gt; TIAACK 0</td><td><code>S2F23 W &lt;L &lt;U4 5&gt; &lt;A "00000010"&gt; &lt;U4 3&gt; &lt;U4 1&gt; &lt;L &lt;U4 9&gt;&gt;&gt;</code> (TRID 5, 0.10 s, 3개, SV 9)</td><td>TIAACK 0</td></tr>
+<tr><td class="n">17</td><td class="name">trace -&gt; S6F1 samples 1, 2, 3 with ChamberPressure 760</td><td>(기다린다)</td><td>호스트가 S6F1을 3개 받고 SMPLN 1, 2, 3, 첫 샘플 ChamberPressure 760(IDLE)</td></tr>
+<tr class="group"><td colspan="4">리포트와 이벤트</td></tr>
+<tr><td class="n">18</td><td class="name">S2F33 report 1 = ProcessState, PPExecName, AlarmID -&gt; DRACK 0</td><td><code>S2F33 W &lt;L &lt;U4 1&gt; &lt;L &lt;L &lt;U4 1&gt; &lt;L &lt;U4 3&gt; &lt;U4 4&gt; &lt;U4 102&gt;&gt;&gt;&gt;&gt;</code></td><td>DRACK 0</td></tr>
+<tr><td class="n">19</td><td class="name">S2F33 RPTID 1 again -&gt; DRACK 3</td><td>RPTID 1을 다시 정의</td><td>DRACK 3 (이미 있는 RPTID)</td></tr>
+<tr><td class="n">20</td><td class="name">S2F33 unknown VID -&gt; DRACK 4</td><td>RPTID 2에 VID 999</td><td>DRACK 4</td></tr>
+<tr><td class="n">21</td><td class="name">S2F35 unknown CEID -&gt; LRACK 4</td><td>CEID 999에 RPTID 1</td><td>LRACK 4</td></tr>
+<tr><td class="n">22</td><td class="name">S2F35 unknown RPTID -&gt; LRACK 5</td><td>CEID 310에 RPTID 9</td><td>LRACK 5</td></tr>
+<tr><td class="n">23</td><td class="name">S2F35 report 1 -&gt; ProcessStarted, AlarmSet -&gt; LRACK 0</td><td>310 → 1, 330 → 1</td><td>LRACK 0</td></tr>
+<tr><td class="n">24</td><td class="name">S2F35 ProcessStarted again -&gt; LRACK 3</td><td>310 → 1 다시</td><td>LRACK 3 (이미 연결됨)</td></tr>
+<tr><td class="n">25</td><td class="name">S2F37 unknown CEID -&gt; ERACK 1</td><td><code>S2F37 W &lt;L &lt;BOOLEAN T&gt; &lt;L &lt;U4 999&gt;&gt;&gt;</code></td><td>ERACK 1</td></tr>
+<tr><td class="n">26</td><td class="name">S6F19 report 1 -&gt; IDLE, PP001, AlarmID 0</td><td><code>S6F19 W &lt;U4 1&gt;</code></td><td><code>&lt;L &lt;U1 1&gt; &lt;A "PP001"&gt; &lt;U4 0&gt;&gt;</code></td></tr>
+<tr><td class="n">27</td><td class="name">S6F15 ProcessStarted -&gt; S6F16 with report 1</td><td><code>S6F15 W &lt;U4 310&gt;</code></td><td>CEID 310, 리포트 RPTID 1</td></tr>
+<tr class="group"><td colspan="4">원격 명령과 공정</td></tr>
+<tr><td class="n">28</td><td class="name">PP-SELECT unknown PPID -&gt; HCACK 3, CPACK 2</td><td><code>S2F41 W &lt;L &lt;A "PP-SELECT"&gt; &lt;L &lt;L &lt;A "PPID"&gt; &lt;A "NOPE"&gt;&gt;&gt;&gt;</code></td><td>HCACK 3, 파라미터 PPID의 CPACK 2 (잘못된 값)</td></tr>
+<tr><td class="n">29</td><td class="name">PP-SELECT PP002 -&gt; HCACK 0, PPExecName PP002, event PPSelected</td><td>PPID "PP002"</td><td>HCACK 0, SV 4 = "PP002", 이벤트 320 한 번</td></tr>
+<tr><td class="n">30</td><td class="name">unknown command -&gt; HCACK 1, PAUSE while IDLE -&gt; 2</td><td>"FLY", "PAUSE"</td><td>HCACK 1, 2</td></tr>
+<tr><td class="n">31</td><td class="name">START -&gt; HCACK 4, then event ProcessStarted</td><td>"START"</td><td>HCACK 4(수락, 끝나면 이벤트), 이벤트 310</td></tr>
+<tr><td class="n">32</td><td class="name">ProcessStarted carries report 1: EXECUTING, PP002</td><td>(310 이벤트의 리포트 1)</td><td>ProcessState U1 2, PPExecName "PP002"</td></tr>
+<tr><td class="n">33</td><td class="name">START while EXECUTING -&gt; HCACK 5</td><td>"START"</td><td>HCACK 5 (이미 그 상태)</td></tr>
+<tr><td class="n">34</td><td class="name">PAUSE -&gt; 0, again -&gt; 5, RESUME -&gt; 0, events ProcessPaused/Resumed</td><td>"PAUSE", "PAUSE", "RESUME"</td><td>0, 5, 0과 이벤트 311·312</td></tr>
+<tr><td class="n">35</td><td class="name">STOP -&gt; 0, event ProcessStopped, STOP while IDLE -&gt; 5</td><td>"STOP", "STOP"</td><td>0과 이벤트 313, 그다음 5</td></tr>
+<tr><td class="n">36</td><td class="name">ProcessTime 1 s -&gt; START ends with event ProcessCompleted, WaferCount 1</td><td>EC 203 = 1로 바꾸고 "START"</td><td>EAC 0, HCACK 4, 이벤트 315, SV 10 WaferCount = 1</td></tr>
+<tr><td class="n">37</td><td class="name">S2F49 enhanced PP-SELECT PP001 -&gt; HCACK 0</td><td><code>S2F49 W &lt;L &lt;U4 1&gt; &lt;A ""&gt; &lt;A "PP-SELECT"&gt; &lt;L &lt;L &lt;A "PPID"&gt; &lt;A "PP001"&gt;&gt;&gt;&gt;</code></td><td>HCACK 0</td></tr>
+<tr class="group"><td colspan="4">알람</td></tr>
+<tr><td class="n">38</td><td class="name">S5F3 disable alarm 2 -&gt; ACKC5 0, unknown ALID -&gt; 1</td><td><code>S5F3 W &lt;L &lt;B 0x00&gt; &lt;U4 2&gt;&gt;</code>, <code>&lt;L &lt;B 0x80&gt; &lt;U4 99&gt;&gt;</code></td><td>0, 1</td></tr>
+<tr><td class="n">39</td><td class="name">alarm 1 set -&gt; S5F1 ALCD 0x84, then event AlarmSet with AlarmID 1</td><td>장비에서 알람 1 발생</td><td>S5F1 ALCD 0x84(발생 0x80 + 분류 4)가 이벤트 330보다 먼저, 이벤트 리포트의 AlarmID = 1</td></tr>
+<tr><td class="n">40</td><td class="name">alarm 2 set with its report disabled -&gt; no S5F1, event AlarmSet still sent</td><td>알람 2 발생 (38번에서 보고 끔)</td><td>S5F1은 여전히 1개, 이벤트 330은 두 번째도 온다</td></tr>
+<tr><td class="n">41</td><td class="name">S5F5 all -&gt; ALCD 0x84 for set alarm 1, 0x01 for clear alarm 3</td><td><code>S5F5 W &lt;U4&gt;</code></td><td>알람 3개, 1번 ALCD 0x84, 3번 0x01(해제 + 분류 1)</td></tr>
+<tr><td class="n">42</td><td class="name">S5F7 -&gt; 2 enabled alarms, SV AlarmsSet -&gt; [1, 2]</td><td><code>S5F7 W</code>, <code>S1F3 W &lt;L &lt;U4 6&gt;&gt;</code></td><td>켜진 알람 2개, SV 6 = <code>&lt;L &lt;U4 1&gt; &lt;U4 2&gt;&gt;</code></td></tr>
+<tr><td class="n">43</td><td class="name">alarm 1 cleared -&gt; S5F1 ALCD 0x04</td><td>장비에서 알람 1 해제</td><td>두 번째 S5F1의 ALCD 0x04</td></tr>
+<tr class="group"><td colspan="4">PP (Process Program)</td></tr>
+<tr><td class="n">44</td><td class="name">S7F1 existing PPID -&gt; PPGNT 1</td><td><code>S7F1 W &lt;L &lt;A "PP001"&gt; &lt;U4 10&gt;&gt;</code></td><td>PPGNT 1 (이미 있음)</td></tr>
+<tr><td class="n">45</td><td class="name">S7F3 PP003 binary PPBODY -&gt; ACKC7 0, event ProcessProgramChanged</td><td><code>S7F3 W &lt;L &lt;A "PP003"&gt; &lt;B 0x10 0x20 0x30 0x40&gt;&gt;</code></td><td>ACKC7 0, 이벤트 321</td></tr>
+<tr><td class="n">46</td><td class="name">S7F19 -&gt; PP001, PP002, PP003</td><td><code>S7F19 W</code></td><td>목록이 정확히 PP001, PP002, PP003</td></tr>
+<tr><td class="n">47</td><td class="name">S7F5 PP003 -&gt; the same binary body</td><td><code>S7F5 W &lt;A "PP003"&gt;</code></td><td>PPBODY <code>&lt;B 0x10 0x20 0x30 0x40&gt;</code> (형식 그대로)</td></tr>
+<tr><td class="n">48</td><td class="name">S7F17 PP003 -&gt; 0, again -&gt; ACKC7 4, S7F5 -&gt; &lt;L&gt;</td><td>PP003 삭제 두 번, 그다음 요청</td><td>0, 4(없는 PPID), 빈 <code>&lt;L&gt;</code></td></tr>
+<tr><td class="n">49</td><td class="name">S7F3 A and U2 PPBODY -&gt; ACKC7 0 (E5 allows B, A, I, U)</td><td>PP-A <code>&lt;A "STEP1 TEMP=40"&gt;</code>, PP-U <code>&lt;U2 1 2 3&gt;</code></td><td>둘 다 ACKC7 0</td></tr>
+<tr><td class="n">50</td><td class="name">S7F3 L or F4 PPBODY -&gt; S7F0, nothing stored</td><td>PP-L <code>&lt;L &lt;A "STEP1"&gt;&gt;</code>, PP-F <code>&lt;F4 1.5&gt;</code></td><td>둘 다 S7F0, S7F5 PP-L은 빈 <code>&lt;L&gt;</code></td></tr>
+<tr><td class="n">51</td><td class="name">S7F23 then S7F25 -&gt; the same formatted PP</td><td><code>S7F23 W &lt;L &lt;A "FPP9"&gt; &lt;A "SIMULATOR"&gt; &lt;A "1.0"&gt; &lt;L &lt;L &lt;U2 1&gt; &lt;L &lt;F4 25&gt;&gt;&gt;&gt;&gt;</code>, 이어서 <code>S7F25 W &lt;A "FPP9"&gt;</code></td><td>ACKC7 0, S7F26 본문이 보낸 본문과 같다</td></tr>
+<tr class="group"><td colspan="4">터미널</td></tr>
+<tr><td class="n">52</td><td class="name">S10F3 TID 0 -&gt; ACKC10 0, TID 7 -&gt; 2</td><td><code>S10F3 W &lt;L &lt;B 0&gt; &lt;A "hello"&gt;&gt;</code>, TID 7</td><td>0, 2 (없는 터미널)</td></tr>
+<tr class="group"><td colspan="4">S14 오브젝트 (E39)</td></tr>
+<tr><td class="n">53</td><td class="name">S14F1 Carrier -&gt; 2 objects with Usage, OBJACK 0</td><td><code>S14F1 W &lt;L &lt;A ""&gt; &lt;A "Carrier"&gt; &lt;L&gt; &lt;L&gt; &lt;L &lt;A "Usage"&gt;&gt;&gt;</code></td><td>오브젝트 2개, 첫 번째 Usage "PRODUCT", OBJACK 0</td></tr>
+<tr><td class="n">54</td><td class="name">S14F1 filter SubstrateCount &lt; 20 -&gt; CARRIER-02</td><td>조건 <code>&lt;L &lt;A "SubstrateCount"&gt; &lt;U1 20&gt; &lt;U1 2&gt;&gt;</code> (ATTRRELN 2 = 미만)</td><td>CARRIER-02만 (13장)</td></tr>
+<tr><td class="n">55</td><td class="name">S14F1 unknown type -&gt; ERRCODE 2</td><td>OBJTYPE "Robot"</td><td>ERRCODE 2 (없는 종류)</td></tr>
+<tr><td class="n">56</td><td class="name">S14F3 Usage TEST -&gt; OBJACK 0, S14F1 reads TEST</td><td><code>S14F3 W &lt;L &lt;A ""&gt; &lt;A "Carrier"&gt; &lt;L &lt;A "CARRIER-01"&gt;&gt; &lt;L &lt;L &lt;A "Usage"&gt; &lt;A "TEST"&gt;&gt;&gt;&gt;</code></td><td>OBJACK 0, 다시 읽으면 "TEST"</td></tr>
+<tr><td class="n">57</td><td class="name">S14F3 read-only Capacity -&gt; OBJACK 1, ERRCODE 5</td><td>Capacity = 1</td><td>OBJACK 1, ERRCODE 5 (읽기 전용)</td></tr>
+<tr><td class="n">58</td><td class="name">S14F5 -&gt; 3 types, S14F7 Substrate -&gt; its attributes</td><td><code>S14F5 W &lt;A ""&gt;</code>, <code>S14F7 W &lt;L &lt;A ""&gt; &lt;L &lt;A "Substrate"&gt;&gt;&gt;</code></td><td>종류 3개, Substrate 속성에 LotID</td></tr>
+<tr><td class="n">59</td><td class="name">S14F9 ControlJob CJ-9 -&gt; OBJSPEC ControlJob:CJ-9, OBJACK 0</td><td><code>S14F9 W &lt;L &lt;A ""&gt; &lt;A "ControlJob"&gt; &lt;L &lt;L &lt;A "ObjID"&gt; &lt;A "CJ-9"&gt;&gt;&gt;&gt;</code></td><td>OBJSPEC "ControlJob:CJ-9", OBJACK 0</td></tr>
+<tr><td class="n">60</td><td class="name">S14F9 same ObjID -&gt; ERRCODE 11</td><td>같은 메시지를 다시</td><td>ERRCODE 11 (이미 있는 ID)</td></tr>
+<tr><td class="n">61</td><td class="name">S14F11 delete -&gt; OBJACK 0, again -&gt; ERRCODE 3</td><td><code>S14F11 W &lt;L &lt;A "ControlJob:CJ-9"&gt; &lt;L&gt;&gt;</code> 두 번</td><td>OBJACK 0, ERRCODE 3 (없는 오브젝트)</td></tr>
+<tr class="group"><td colspan="4">형식 오류와 온라인 상태</td></tr>
+<tr><td class="n">62</td><td class="name">malformed S2F41 -&gt; S2F0</td><td><code>S2F41 W &lt;U4 1&gt;</code></td><td>S2F0 (본문 형식 오류는 중단 회신)</td></tr>
+<tr><td class="n">63</td><td class="name">S1F15 -&gt; OFLACK 0, then S1F3 -&gt; S1F0 (HOST OFF-LINE)</td><td><code>S1F15 W</code>, <code>S1F3 W &lt;L&gt;</code></td><td>OFLACK 0, S1F0</td></tr>
+<tr><td class="n">64</td><td class="name">S1F17 -&gt; ONLACK 0, event ControlStateRemote, again -&gt; ONLACK 2</td><td><code>S1F17 W</code> 두 번</td><td>0과 이벤트 300, 2 (이미 온라인)</td></tr>
+<tr class="group"><td colspan="4">가상 호스트 (장비 → 호스트)</td></tr>
+<tr><td class="n">65</td><td class="name">virtual host keeps a PP from S7F3 and returns it on S7F5</td><td>장비가 <code>S7F3 W &lt;L &lt;A "UP1"&gt; &lt;A "BODY"&gt;&gt;</code>, <code>S7F5 W &lt;A "UP1"&gt;</code></td><td>ACKC7 0, PPBODY "BODY"</td></tr>
+<tr><td class="n">66</td><td class="name">virtual host rejects a BOOLEAN PPBODY -&gt; S7F0</td><td>장비가 <code>S7F3 W &lt;L &lt;A "UP2"&gt; &lt;BOOLEAN T&gt;&gt;</code></td><td>S7F0</td></tr>
+</tbody>
+</table>
+
+<h2 id="s7">7. 개발 흐름과 검사 추가</h2>
+<ol>
+<li><b>기능을 고쳤으면</b> 회귀 검사로 기존 기능이 그대로인지 확인한다: 시뮬레이터 회귀 테스트 탭의 <b>전체 실행</b>, 또는 <code>dotnet run --project SecsGem.SelfTest</code>.</li>
+<li><b>기능을 새로 넣었으면</b> 시뮬레이터 탭에서 실제로 메시지를 주고받으며 눈으로 확인한다.</li>
+<li>확인한 새 기능은 <code>SecsGem.Tests/SelfTest.cs</code>에 검사로 남긴다. 그다음부터는 1번이 그 기능도 지켜 준다.</li>
+</ol>
+<h4>검사 추가</h4>
+<p>기존 섹션이면 그 메서드에 <code>Check(...)</code> 한 줄, 새 섹션이면 <code>Checks</code>에 메서드를 만들고 <code>SelfTest.All</code>에 한 줄을 넣는다. 콘솔과 회귀 테스트 탭 양쪽에 바로 나온다.</p>
+<pre>// SelfTest.All에 한 줄
+new("S2F41 remote command", c =&gt; c.RemoteCommand()),
+
+// Checks 클래스에 메서드 (연결 만들기는 Loopback 섹션, 가상 장비와 붙이기는 GemBehavior 참고)
+public async Task RemoteCommand()
+{
+    var reply = await host.SendAsync(new SecsMessage(2, 41, true, Item.L(Item.A("START"), Item.L())));
+    Check(reply?.Name == "S2F42", "S2F41 W -&gt; S2F42");                               // Check(조건, 검사 이름)
+    Throws&lt;FormatException&gt;(() =&gt; SecsMessage.Parse("S2F41 &lt;X&gt;"), "rejects bad SML"); // 그 예외가 나야 통과
+}</pre>
+<h4>표준 메시지 추가</h4>
+<p><code>MessageCatalog.All</code>에 한 줄(보내는 쪽, 표준 이름, 설명, 예제 SML)을 넣고, 가상 장비(<code>VirtualEquipment.Respond</code>)나 가상 호스트에 회신을 만든다. 시뮬레이터 목록에 바로 나오고, catalog 섹션(6.6)이 자동으로 그 메시지를 보내 회신을 확인한다.</p>
+<h4>이 문서 다시 만들기</h4>
+<p>원본은 <code>docs/SecsGem-Library.html</code>이다. 고친 뒤 저장소 폴더에서 Edge로 PDF를 만든다.</p>
+<pre>&amp; "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" --headless --no-pdf-header-footer --user-data-dir="$env:TEMP\edge-pdf" --print-to-pdf="$PWD\docs\SecsGem-Library.pdf" "$PWD\docs\SecsGem-Library.html"</pre>
+<p class="small">Edge가 <code>ERROR</code> 줄을 몇 개 찍어도 마지막에 <code>... bytes written to file</code>이 나오면 만들어진 것이다.</p>
+
+<h2 id="s8">8. 포함하지 않은 것</h2>
+<ul>
+<li><b>라이브러리</b>: GEM 상태 모델(통신·제어 상태, 이벤트·알람 리포트 관리)은 라이브러리에 없다 — 프로그램(SECS-GEM_Client의 <code>GemEquipment</code>)과 시험용 가상 장비에 있다. SECS-I(RS-232), HSMS-GS. C2 문자 집합 5 이상(Shift-JIS, EUC-KR 등)은 글자로 읽지 않고 바이트로 둔다.</li>
+<li><b>가상 장비</b>: S3 캐리어 관리(E87), S4, S12 웨이퍼 맵, S16 프로세스 잡(E40), 스풀링(S2F43·S6F23), 리밋 모니터링(S2F45), 멀티 블록 문의(S2F39·S6F5), 상태 저장.</li>
+</ul>
+
+</body>
+</html>
