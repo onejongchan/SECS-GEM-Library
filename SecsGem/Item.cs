@@ -11,7 +11,7 @@ namespace SecsGem;
 public sealed class Item
 {
     private const int MaxLength = 0xFFFFFF; // 길이 바이트 최대 3개
-    private const int MaxDepth = 64;        // 깨진/악의적인 데이터의 깊은 L 중첩으로 스택 오버플로(프로세스 종료)가 나지 않게
+    internal const int MaxDepth = 64;       // 깨진/악의적인 데이터의 깊은 L 중첩으로 스택 오버플로(프로세스 종료)가 나지 않게
 
     // A/J는 1바이트 = 1글자. Latin1은 모든 바이트를 손실 없이 왕복시키므로 규격 밖 바이트(한글 등)가 와도 깨지지 않는다.
     private static readonly Encoding Text = Encoding.Latin1;
@@ -77,7 +77,13 @@ public sealed class Item
     public static Item F4(params float[] values) => new(SecsFormat.F4, values);
     public static Item F8(params double[] values) => new(SecsFormat.F8, values);
 
-    /// <summary>SML 텍스트 (로그용).</summary>
+    /// <summary>
+    /// SML 텍스트를 읽는다. 예: <c>Item.Parse("&lt;L &lt;U4 1001&gt; &lt;A \"LOT01\"&gt;&gt;")</c>.
+    /// 틀리면 줄·칸 번호가 든 <see cref="FormatException"/>.
+    /// </summary>
+    public static Item Parse(string sml) => SmlReader.ReadItem(sml);
+
+    /// <summary>SML 텍스트. <see cref="Parse"/>로 그대로 되돌릴 수 있다.</summary>
     public override string ToString()
     {
         var sml = new StringBuilder();
@@ -97,7 +103,7 @@ public sealed class Item
                 if (items.Length > 0) sml.AppendLine().Append(' ', indent);
                 break;
             case SecsFormat.A or SecsFormat.J:
-                sml.Append(" \"").Append((string)_value).Append('"');
+                AppendText(sml, (string)_value);
                 break;
             case SecsFormat.B:
                 foreach (var b in (byte[])_value) sml.Append(" 0x").Append(b.ToString("X2"));
@@ -110,6 +116,23 @@ public sealed class Item
                 break;
         }
         sml.Append('>');
+    }
+
+    // 따옴표와 제어 문자(줄바꿈 등)는 따옴표 밖에 0x0D처럼 쓴다 — 로그 줄이 안 깨지고 Parse로 그대로 돌아온다
+    private static void AppendText(StringBuilder sml, string text)
+    {
+        if (text.Length == 0) sml.Append(" \"\"");
+        bool quoted = false;
+        foreach (char c in text)
+        {
+            bool code = c == '"' || char.IsControl(c);
+            if (quoted && code) sml.Append('"');
+            else if (!quoted && !code) sml.Append(" \"");
+            quoted = !code;
+            if (code) sml.Append(" 0x").Append(((int)c).ToString("X2"));
+            else sml.Append(c);
+        }
+        if (quoted) sml.Append('"');
     }
 
     internal void Encode(Stream output)

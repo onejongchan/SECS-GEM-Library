@@ -20,10 +20,10 @@ void Check(bool ok, string name)
     Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {name}");
     if (!ok) failures++;
 }
-void Throws<T>(Action action, string name) where T : Exception
+Exception? Throws<T>(Action action, string name) where T : Exception
 {
-    try { action(); Check(false, $"{name} (no exception)"); }
-    catch (Exception ex) { Check(ex is T, $"{name} ({ex.GetType().Name})"); }
+    try { action(); Check(false, $"{name} (no exception)"); return null; }
+    catch (Exception ex) { Check(ex is T, $"{name} ({ex.GetType().Name})"); return ex; }
 }
 
 Console.WriteLine("-- SECS-II format bytes (SEMI E5: octal format code << 2 | number of length bytes)");
@@ -81,6 +81,34 @@ foreach (var (hex, name) in new[]
 Throws<SecsException>(() => Item.Decode(Enumerable.Repeat((byte)0x01, 200_000).ToArray()), "rejects 100k-deep nesting (no stack overflow)");
 var sml = new SecsMessage(1, 3, true, Item.L(Item.U4(1001), Item.A("ID"))).ToString().ReplaceLineEndings("\n");
 Check(sml == "S1F3 W\n<L [2]\n  <U4 1001>\n  <A \"ID\">\n>." && new SecsMessage(1, 1, true).ToString() == "S1F1 W.", "SML text");
+
+Console.WriteLine("-- SML parser");
+Check(Hex(Enc(Item.Parse(all.ToString()))) == Hex(Enc(all)), "every format survives ToString -> Parse");
+var tricky = Item.A("say \"hi\"\r\n\0é");
+Check(tricky.ToString() == "<A \"say \" 0x22 \"hi\" 0x22 0x0D 0x0A 0x00 \"é\">" && Item.Parse(tricky.ToString()).GetString() == tricky.GetString(),
+      "quotes and control characters are written as 0x.. codes and read back");
+foreach (var message in new[] { new SecsMessage(1, 3, true, all), new SecsMessage(1, 1, true), new SecsMessage(127, 254, false) })
+    Check(SecsMessage.Parse(message.ToString()).ToString() == message.ToString(), $"{message.Name} survives ToString -> Parse");
+Check(Item.Parse("<l <u2 0x10 7> <Boolean TRUE f 0> <A \"a\" 0x0D \"b\"> <B> <F4 -1.5e2> <I1 0xFF>>").ToString()
+      == Item.L(Item.U2(16, 7), Item.Boolean(true, false, false), Item.A("a\rb"), Item.B(), Item.F4(-150), Item.I1(-1)).ToString(),
+      "lenient item: any case, no [n], 0x hex, TRUE/f/0, character codes");
+Check(SecsMessage.Parse("s6f11 w <L>").ToString() == new SecsMessage(6, 11, true, Item.L()).ToString(), "lenient message: lower case, no '.'");
+Check(Throws<FormatException>(() => Item.Parse("<L\n  <X 1>>"), "rejects unknown format <X>")?.Message.StartsWith("SML line 2, column 4:") == true,
+      "error names line and column");
+foreach (var (text, name) in new[]
+{
+    ("<U1 256>", "U1 out of range"),
+    ("<U4 1.5>", "fraction in U4"),
+    ("<L [2] <U1 1>>", "[2] with one child"),
+    ("<L <A \"x\">", "missing '>'"),
+    ("<A \"x>", "unclosed string"),
+    ("<A \"한\">", "character wider than one byte"),
+    ("<U1 1> <U1 2>", "two items"),
+    (string.Concat(Enumerable.Repeat("<L ", 100_000)), "100k-deep nesting (no stack overflow)"),
+})
+    Throws<FormatException>(() => Item.Parse(text), $"rejects {name}");
+foreach (var text in new[] { "S1X3", "S128F1", "S1F256", "S1F3 W W", "<U1 1>" })
+    Throws<FormatException>(() => SecsMessage.Parse(text), $"rejects message '{text}'");
 
 Console.WriteLine("-- HSMS: host (Active) <-> equipment (Passive) on loopback");
 int port = FreePort();

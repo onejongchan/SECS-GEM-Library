@@ -27,7 +27,13 @@ public sealed class SecsMessage
     /// <summary>"S1F3" 형식 이름.</summary>
     public string Name => $"S{Stream}F{Function}";
 
-    /// <summary>SML 텍스트 (로그용).</summary>
+    /// <summary>
+    /// SML 텍스트를 읽는다. 예: <c>SecsMessage.Parse("S1F3 W &lt;L &lt;U4 1001&gt;&gt;.")</c> — 끝의 '.'은 생략할 수 있다.
+    /// 틀리면 줄·칸 번호가 든 <see cref="FormatException"/>.
+    /// </summary>
+    public static SecsMessage Parse(string sml) => SmlReader.ReadMessage(sml);
+
+    /// <summary>SML 텍스트. <see cref="Parse"/>로 그대로 되돌릴 수 있다.</summary>
     public override string ToString()
     {
         var sml = new StringBuilder(Name);
