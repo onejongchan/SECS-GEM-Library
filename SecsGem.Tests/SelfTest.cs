@@ -53,7 +53,7 @@ internal sealed class Checks
         Item.L(), Item.A("Hello"), Item.A(""), Item.J("x"), Item.B(0, 255), Item.Boolean(true, false),
         Item.I1(-128, 127), Item.I2(short.MinValue), Item.I4(int.MinValue, 0), Item.I8(long.MaxValue),
         Item.U1(), Item.U2(ushort.MaxValue), Item.U4(uint.MaxValue), Item.U8(ulong.MaxValue),
-        Item.F4(1.5f, -0.25f), Item.F8(Math.PI), Item.L(Item.L(Item.U4(7))));
+        Item.F4(1.5f, -0.25f), Item.F8(Math.PI), Item.L(Item.L(Item.U4(7))), Item.J("ｱｲｳ abc"), Item.C2("한글 ABC"));
 
     private readonly Action<bool, string> _report;
 
@@ -86,6 +86,8 @@ internal sealed class Checks
             (Item.Boolean(true), "250101"),
             (Item.A("AB"), "41024142"),
             (Item.J("A"), "450141"),
+            (Item.J("ｱ"), "4501B1"),
+            (Item.C2("A"), "490400010041"),
             (Item.I8(-1), "6108FFFFFFFFFFFFFFFF"),
             (Item.I1(-1), "6501FF"),
             (Item.I2(-2), "6902FFFE"),
@@ -112,6 +114,12 @@ internal sealed class Checks
         Check(decoded[1].GetString() == "Hello" && decoded[13].GetValue<ulong>() == ulong.MaxValue
               && decoded[15].GetValue<double>() == Math.PI && decoded[16][0][0].GetValue<uint>() == 7, "decoded values");
         Check(Hex(Enc(Item.Decode(Convert.FromHexString("4102B0A1")))) == "4102B0A1", "non-ASCII bytes in <A> survive a round trip");
+        Check(Item.Decode(Convert.FromHexString("4502B141")).GetString() == "ｱA" && Item.Decode(Convert.FromHexString("49050002ED959C")).GetString() == "한",
+              "decoded text: J half-width katakana, C2 in UTF-8");
+        var euc = Item.Decode(Convert.FromHexString("4904000AB0A1")); // 읽지 못하는 문자 집합 10
+        Check(euc.ToString() == "<C2 0x00 0x0A 0xB0 0xA1>" && Hex(Enc(Item.Parse(euc.ToString()))) == "4904000AB0A1",
+              "C2 in a character set it cannot read stays as bytes through ToString -> Parse");
+        Throws<InvalidOperationException>(() => euc.GetString(), "C2 in an unknown character set has no text");
         Check(Item.U2(7).GetValue<uint>() == 7 && Item.U1(1, 2).GetValues<long>().SequenceEqual(new long[] { 1, 2 }), "numbers convert across formats (U2 -> uint)");
         Throws<OverflowException>(() => Item.U4(uint.MaxValue).GetValue<int>(), "U4 -> int out of range throws");
         Throws<OverflowException>(() => Item.I1(-1).GetValue<byte>(), "I1 -> byte negative throws");
@@ -123,7 +131,7 @@ internal sealed class Checks
             ("03FFFFFF", "list count larger than the message"),
             ("40", "missing length bytes"),
             ("B103000001", "U4 data not a multiple of 4"),
-            ("490100", "unknown format code"),
+            ("4D0100", "unknown format code"), // 8진 23: E5에 없는 코드 (22는 C2)
             ("01000100", "extra bytes after the item"),
         })
             Throws<SecsException>(() => Item.Decode(Convert.FromHexString(hex)), $"rejects {name}");
@@ -155,6 +163,7 @@ internal sealed class Checks
             ("<L <A \"x\">", "missing '>'"),
             ("<A \"x>", "unclosed string"),
             ("<A \"한\">", "character wider than one byte"),
+            ("<J \"한\">", "J character that is not JIS-8"),
             ("<U1 1> <U1 2>", "two items"),
             (string.Concat(Enumerable.Repeat("<L ", 100_000)), "100k-deep nesting (no stack overflow)"),
         })

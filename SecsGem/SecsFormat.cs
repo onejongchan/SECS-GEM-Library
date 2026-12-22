@@ -8,6 +8,7 @@ public enum SecsFormat : byte
     Boolean = 0x09, // 11
     A = 0x10,       // 20 ASCII
     J = 0x11,       // 21 JIS-8
+    C2 = 0x12,      // 22 Localized character string: 앞 2바이트가 문자 집합 코드
     I8 = 0x18,      // 30
     I1 = 0x19,      // 31
     I2 = 0x1A,      // 32

@@ -73,16 +73,22 @@ internal sealed class SmlReader
             while (Next() == '<') items.Add(ParseItem(depth + 1));
             item = Item.L(items);
         }
-        else if (format is SecsFormat.A or SecsFormat.J)
+        // C2는 따옴표로 시작하면 글자(UCS-2로 보냄), 아니면 아래에서 바이트 그대로(문자 집합 코드 포함)
+        else if (format is SecsFormat.A or SecsFormat.J || format == SecsFormat.C2 && Next() == '"')
         {
             // "따옴표 문자열"과 0x0D 같은 문자 코드를 이어 붙인다
             var text = new StringBuilder();
             while (!AtEnd() && _text[_pos] != '>')
             {
-                if (_text[_pos] == '"') text.Append(Quoted());
+                if (_text[_pos] == '"') text.Append(Quoted(format));
                 else text.Append((char)Number<byte>(Value(), format));
             }
-            item = format == SecsFormat.A ? Item.A(text.ToString()) : Item.J(text.ToString());
+            item = format switch
+            {
+                SecsFormat.A => Item.A(text.ToString()),
+                SecsFormat.J => Item.J(text.ToString()),
+                _ => Item.C2(text.ToString()),
+            };
         }
         else
         {
@@ -91,6 +97,7 @@ internal sealed class SmlReader
             item = format switch
             {
                 SecsFormat.B => Item.B(Numbers<byte>(values, format)),
+                SecsFormat.C2 => Item.C2Raw(Numbers<byte>(values, format)),
                 SecsFormat.Boolean => Item.Boolean(values.Select(value => value.Text.ToUpperInvariant() switch
                 {
                     "T" or "TRUE" => true,
@@ -130,13 +137,15 @@ internal sealed class SmlReader
         return ok ? number : throw Error(value.At, $"'{value.Text}' is not a valid {format} value");
     }
 
-    private string Quoted()
+    // A는 1바이트 글자만, J는 거기에 반각 가타카나, C2는 아무 글자나
+    private string Quoted(SecsFormat format)
     {
         int open = _pos++;
         int close = _text.IndexOf('"', _pos);
         if (close < 0) throw Error(open, "the string has no closing '\"'");
         for (int i = _pos; i < close; i++)
-            if (_text[i] > 0xFF) throw Error(i, $"'{_text[i]}' does not fit in one byte (A/J hold 1 byte per character; write bytes as 0x.. codes)");
+            if (!(format == SecsFormat.C2 || _text[i] <= 0xFF || format == SecsFormat.J && _text[i] is >= '\uFF61' and <= '\uFF9F'))
+                throw Error(i, $"'{_text[i]}' does not fit in {format} (1 byte per character; write bytes as 0x.. codes, or use C2 for text like 한글)");
         var text = _text[_pos..close];
         _pos = close + 1;
         return text;

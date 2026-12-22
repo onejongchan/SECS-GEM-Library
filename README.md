@@ -2,7 +2,7 @@
 
 SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러리 (.NET 7).
 
-- **SECS-II (SEMI E5)**: 아이템·메시지 인코딩/디코딩, SML 텍스트 쓰기와 읽기(`Item.Parse`, `SecsMessage.Parse`)
+- **SECS-II (SEMI E5)**: 모든 포맷(L, B, BOOLEAN, A, J, C2, I1~I8, U1~U8, F4, F8)의 아이템·메시지 인코딩/디코딩, SML 텍스트 쓰기와 읽기(`Item.Parse`, `SecsMessage.Parse`)
 - **HSMS-SS (SEMI E37.1)**: Active/Passive 접속, Select·Linktest·Separate·Reject, T3/T5/T6/T7/T8 타이머, 자동 재접속
 - **설비 쪽 오류 보고**: `IsEquipment = true`면 S9F1(모르는 Device ID)·S9F7(깨진 데이터)·S9F9(T3 초과)를 자동으로 보낸다
 
@@ -26,7 +26,7 @@ SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러
 
 ## 사용법
 
-다른 프로젝트에서 `<ProjectReference Include="..\SecsGem\SecsGem.csproj" />`로 참조한다.
+다른 프로젝트에서 `<ProjectReference Include="..\SecsGem\SecsGem.csproj" />`로 참조한다. SECS-GEM_Host·SECS-GEM_Client 프로그램은 `..\..\..\SECS-GEM_Library\SecsGem\SecsGem.csproj`로 참조하므로 세 저장소를 같은 상위 폴더에 받는다.
 
 ```csharp
 // Equipment(Client) 쪽: 접속을 기다린다
@@ -64,9 +64,10 @@ S1F3 W
 ```
 
 - 메시지: `S1F3`(Stream 0~127, Function 0~255), W-bit면 `W`. 본문 아이템은 없어도 되고, 끝의 `.`은 생략할 수 있다.
-- 포맷 이름은 대소문자를 가리지 않는다: `L B BOOLEAN A J I1 I2 I4 I8 U1 U2 U4 U8 F4 F8`. `[n]`은 생략할 수 있고, 쓰면 실제 개수와 맞아야 한다.
+- 포맷 이름은 대소문자를 가리지 않는다: `L B BOOLEAN A J C2 I1 I2 I4 I8 U1 U2 U4 U8 F4 F8`. `[n]`은 생략할 수 있고, 쓰면 실제 개수와 맞아야 한다.
 - 숫자는 10진수나 `0x` 16진수(`<I1 0xFF>`는 -1), 실수는 `1.5`, `-1e3`. BOOLEAN은 `T F TRUE FALSE 0 1`.
-- A/J는 `"따옴표"` 문자열과 `0x0D` 같은 문자 코드를 이어 쓴다: `<A "line1" 0x0D 0x0A "line2">`. 1글자가 1바이트라서 한글은 바이트 코드로 쓴다.
+- 문자열은 `"따옴표"` 문자열과 `0x0D` 같은 문자 코드를 이어 쓴다: `<A "line1" 0x0D 0x0A "line2">`. A는 1글자가 1바이트(0x00~0xFF), J는 JIS-8(1바이트, 반각 가타카나 `ｱ` = 0xB1)이다.
+- 한글처럼 1바이트에 안 들어가는 글자는 C2로 쓴다: `<C2 "한글">`(앞 2바이트 문자 집합 코드 1 = UCS-2, 그 뒤 UTF-16BE). `GetString()`은 문자 집합 1 UCS-2, 2 UTF-8, 3 ASCII, 4 ISO 8859-1을 읽는다. 그 밖의 문자 집합이거나 UCS-2가 아닌 C2는 바이트 그대로 쓰고 읽는다: `<C2 0x00 0x02 0xED 0x95 0x9C>`.
 - 틀리면 `FormatException`이고, 메시지에 줄·칸 번호가 들어 있다.
 
 ## 시뮬레이터
@@ -211,5 +212,5 @@ public async Task RemoteCommand()
 
 ## 포함하지 않은 것
 
-- 라이브러리: GEM 상태 모델(통신·제어 상태, 이벤트·알람 리포트 관리)은 라이브러리에 없고 가상 장비에 시험용으로만 있다. SECS-I(RS-232), HSMS-GS.
+- 라이브러리: GEM 상태 모델(통신·제어 상태, 이벤트·알람 리포트 관리)은 라이브러리에 없고 가상 장비에 시험용으로만 있다. SECS-I(RS-232), HSMS-GS. C2 문자 집합 5 이상(Shift-JIS, EUC-KR 등)은 글자로 읽지 않고 바이트로 둔다.
 - 가상 장비: S3 캐리어 관리(E87), S4, S12 웨이퍼 맵, S16 프로세스 잡(E40), 스풀링(S2F43·S6F23), 리밋 모니터링(S2F45), 멀티 블록 문의(S2F39·S6F5), 상태 저장.

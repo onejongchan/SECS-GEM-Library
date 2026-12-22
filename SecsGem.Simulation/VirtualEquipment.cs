@@ -298,7 +298,7 @@ public sealed class VirtualEquipment : IDisposable
         {
             uint id = pair[0].GetValue<uint>();
             if (Array.Find(Constants, c => c.Id == id) is not { } ec) return Item.B(1);
-            if (pair[1].Format is SecsFormat.L or SecsFormat.A or SecsFormat.J || pair[1].Count != 1) return Item.B(3);
+            if (pair[1].Format is SecsFormat.L or SecsFormat.A or SecsFormat.J or SecsFormat.C2 || pair[1].Count != 1) return Item.B(3);
             double value = pair[1].GetValue<double>();
             if (!(value >= ec.Min && value <= ec.Max) || (ec.Format != SecsFormat.F4 && value != Math.Floor(value))) return Item.B(3);
             changes.Add((id, value));
@@ -698,7 +698,7 @@ public sealed class VirtualEquipment : IDisposable
     // ATTRRELN 0 = 같음, 1 = 다름, 2 = 작음, 3 = 작거나 같음, 4 = 큼, 5 = 크거나 같음. 글자는 글자끼리, 숫자는 숫자끼리 비교한다.
     private static bool Matches(Item value, Item data, byte reln)
     {
-        int order = value.Format is SecsFormat.A or SecsFormat.J
+        int order = value.Format is SecsFormat.A or SecsFormat.J or SecsFormat.C2
             ? string.CompareOrdinal(value.GetString(), data.GetString())
             : value.GetValue<double>().CompareTo(data.GetValue<double>());
         return reln switch { 0 => order == 0, 1 => order != 0, 2 => order < 0, 3 => order <= 0, 4 => order > 0, _ => order >= 0 };

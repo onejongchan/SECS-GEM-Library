@@ -16,7 +16,7 @@ public sealed class Item
     // A/J는 1바이트 = 1글자. Latin1은 모든 바이트를 손실 없이 왕복시키므로 규격 밖 바이트(한글 등)가 와도 깨지지 않는다.
     private static readonly Encoding Text = Encoding.Latin1;
 
-    private readonly object _value; // L: Item[], A/J: string, 그 외: 포맷에 맞는 기본형 배열
+    private readonly object _value; // L: Item[], A/J: string, C2: 문자 집합 코드 2바이트 + 글자 바이트, 그 외: 포맷에 맞는 기본형 배열
 
     private Item(SecsFormat format, object value)
     {
@@ -26,7 +26,7 @@ public sealed class Item
 
     public SecsFormat Format { get; }
 
-    /// <summary>L: 자식 수, A/J: 글자 수, 그 외: 값 개수.</summary>
+    /// <summary>L: 자식 수, A/J: 글자 수, C2: 바이트 수(문자 집합 코드 2바이트 포함), 그 외: 값 개수.</summary>
     public int Count => _value is string text ? text.Length : ((Array)_value).Length;
 
     /// <summary>L의 자식들.</summary>
@@ -34,8 +34,14 @@ public sealed class Item
 
     public Item this[int index] => Items[index];
 
-    /// <summary>A/J 문자열.</summary>
-    public string GetString() => _value as string ?? throw new InvalidOperationException($"{Format} item is not text");
+    /// <summary>A/J 문자열, C2는 문자 집합대로 읽은 글자. C2의 문자 집합을 읽을 수 없으면 <see cref="InvalidOperationException"/>.</summary>
+    public string GetString() => _value switch
+    {
+        string text => text,
+        byte[] bytes when Format == SecsFormat.C2 => C2Text(bytes)
+            ?? throw new InvalidOperationException($"C2 character set {(bytes.Length < 2 ? "is missing" : $"{bytes[0] << 8 | bytes[1]} is not supported")}"),
+        _ => throw new InvalidOperationException($"{Format} item is not text"),
+    };
 
     /// <summary>
     /// 값 배열(복사본). 숫자형끼리는 포맷이 달라도 변환한다 — 같은 ID를 설비마다 U2/U4 등 다른 포맷으로 보내기 때문.
@@ -43,10 +49,10 @@ public sealed class Item
     /// </summary>
     public T[] GetValues<T>() where T : struct
     {
-        // GetType 비교: CLR에선 uint[]가 int[]로도 캐스트돼서 'is T[]'로는 부호 변환 오류를 못 잡는다
-        if (_value.GetType() == typeof(T[])) return (T[])((T[])_value).Clone();
-        if (_value is not Array source || Format == SecsFormat.L)
+        if (_value is not Array source || Format is SecsFormat.L or SecsFormat.C2)
             throw new InvalidOperationException($"{Format} item has no {typeof(T).Name} values");
+        // GetType 비교: CLR에선 uint[]가 int[]로도 캐스트돼서 'is T[]'로는 부호 변환 오류를 못 잡는다
+        if (source.GetType() == typeof(T[])) return (T[])source.Clone();
         var values = new T[source.Length];
         for (int i = 0; i < values.Length; i++)
             values[i] = (T)Convert.ChangeType(source.GetValue(i)!, typeof(T), CultureInfo.InvariantCulture);
@@ -64,6 +70,13 @@ public sealed class Item
     public static Item L(IEnumerable<Item> items) => new(SecsFormat.L, items.ToArray());
     public static Item A(string value) => new(SecsFormat.A, value);
     public static Item J(string value) => new(SecsFormat.J, value);
+
+    /// <summary>C2: 1바이트에 안 들어가는 글자(한글 등). UCS-2(문자 집합 코드 1)로 보낸다.</summary>
+    public static Item C2(string value) => new(SecsFormat.C2, C2Bytes(value));
+
+    /// <summary>C2 바이트 그대로 (문자 집합 코드 2바이트 + 글자 바이트). 디코더와 SML 파서용.</summary>
+    internal static Item C2Raw(byte[] bytes) => new(SecsFormat.C2, bytes);
+
     public static Item B(params byte[] values) => new(SecsFormat.B, values);
     public static Item Boolean(params bool[] values) => new(SecsFormat.Boolean, values);
     public static Item I1(params sbyte[] values) => new(SecsFormat.I1, values);
@@ -105,7 +118,12 @@ public sealed class Item
             case SecsFormat.A or SecsFormat.J:
                 AppendText(sml, (string)_value);
                 break;
-            case SecsFormat.B:
+            // C2는 Parse가 같은 바이트로 되돌릴 수 있을 때만 "글자"로 쓴다 (UCS-2, 따옴표·제어 문자 없음). 아니면 바이트 그대로.
+            case SecsFormat.C2 when C2Text((byte[])_value) is { } text && !text.Any(c => c == '"' || char.IsControl(c))
+                                    && C2Bytes(text).AsSpan().SequenceEqual((byte[])_value):
+                sml.Append(" \"").Append(text).Append('"');
+                break;
+            case SecsFormat.B or SecsFormat.C2:
                 foreach (var b in (byte[])_value) sml.Append(" 0x").Append(b.ToString("X2"));
                 break;
             case SecsFormat.Boolean:
@@ -145,11 +163,11 @@ public sealed class Item
                 foreach (var item in items) item.Encode(output);
                 break;
             case SecsFormat.A or SecsFormat.J:
-                var text = Text.GetBytes((string)_value);
+                var text = Format == SecsFormat.A ? Text.GetBytes((string)_value) : ToJis8((string)_value);
                 WriteHeader(output, text.Length);
                 output.Write(text);
                 break;
-            case SecsFormat.B or SecsFormat.U1:
+            case SecsFormat.B or SecsFormat.U1 or SecsFormat.C2:
                 var bytes = (byte[])_value;
                 WriteHeader(output, bytes.Length);
                 output.Write(bytes);
@@ -201,8 +219,9 @@ public sealed class Item
         position += length;
         return format switch
         {
-            SecsFormat.A or SecsFormat.J => new Item(format, Text.GetString(bytes)),
-            SecsFormat.B or SecsFormat.U1 => new Item(format, bytes.ToArray()),
+            SecsFormat.A => new Item(format, Text.GetString(bytes)),
+            SecsFormat.J => new Item(format, FromJis8(bytes)),
+            SecsFormat.B or SecsFormat.U1 or SecsFormat.C2 => new Item(format, bytes.ToArray()),
             SecsFormat.Boolean => new Item(format, Array.ConvertAll(bytes.ToArray(), b => b != 0)),
             SecsFormat.I1 => new Item(format, Array.ConvertAll(bytes.ToArray(), b => (sbyte)b)),
             SecsFormat.I2 => new Item(format, ReadAll(bytes, format, 2, BinaryPrimitives.ReadInt16BigEndian)),
@@ -215,6 +234,35 @@ public sealed class Item
             SecsFormat.F8 => new Item(format, ReadAll(bytes, format, 8, BinaryPrimitives.ReadDoubleBigEndian)),
             _ => throw new SecsException($"Unknown item format 0x{formatByte:X2}"),
         };
+    }
+
+    // JIS-8(JIS X 0201): 0xA1~0xDF는 반각 가타카나 U+FF61~U+FF9F, 그 밖의 바이트는 1:1이라 어떤 바이트도 잃지 않는다
+    private static string FromJis8(ReadOnlySpan<byte> bytes)
+    {
+        var chars = new char[bytes.Length];
+        for (int i = 0; i < bytes.Length; i++) chars[i] = bytes[i] is >= 0xA1 and <= 0xDF ? (char)(bytes[i] + 0xFEC0) : (char)bytes[i];
+        return new string(chars);
+    }
+
+    private static byte[] ToJis8(string text) =>
+        text.Select(c => c is >= '\uFF61' and <= '\uFF9F' ? (byte)(c - 0xFEC0) : c <= '\xFF' ? (byte)c : (byte)'?').ToArray();
+
+    private static byte[] C2Bytes(string text) => new byte[] { 0, 1 }.Concat(Encoding.BigEndianUnicode.GetBytes(text)).ToArray();
+
+    // C2 문자 집합 코드: 1 UCS-2, 2 UTF-8, 3 ASCII, 4 ISO 8859-1. 바이트가 아예 없으면 빈 글자.
+    // shortcut: 그 밖의 문자 집합(Shift-JIS, EUC-KR 등)은 글자로 못 읽고 16진수로만 보인다, 쓰는 설비가 생기면 코드 페이지를 더한다
+    private static string? C2Text(byte[] bytes)
+    {
+        if (bytes.Length < 2) return bytes.Length == 0 ? "" : null;
+        Encoding? encoding = (bytes[0] << 8 | bytes[1]) switch
+        {
+            1 => Encoding.BigEndianUnicode,
+            2 => Encoding.UTF8,
+            3 => Encoding.ASCII,
+            4 => Encoding.Latin1,
+            _ => null,
+        };
+        return encoding?.GetString(bytes, 2, bytes.Length - 2);
     }
 
     private delegate void SpanWriter<T>(Span<byte> destination, T value);
