@@ -1,11 +1,13 @@
 // SecsGem 셀프 테스트 (회귀 테스트). 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다.
 // HSMS 바이트 검사는 라이브러리 인코더를 쓰지 않고 SEMI E37 그대로 손으로 만든 프레임과 비교한다 —
 // 같은 코드끼리만 통신시키면 양쪽이 똑같이 틀려도 통과하기 때문.
+// 카탈로그·GEM 섹션은 SecsGem.Simulation의 가상 장비·호스트가 표준대로 회신하는지 메시지로 확인한다.
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using SecsGem.Simulation;
 
 namespace SecsGem.Tests;
 
@@ -20,6 +22,8 @@ public sealed class SelfTest
         new("SML parser", c => c.SmlParser()),
         new("HSMS: host <-> equipment, raw frames", c => c.Loopback()),
         new("HSMS: active side -> hand-written equipment", c => c.ActiveSide()),
+        new("SxFy catalog: every message gets its reply", c => c.Catalog()),
+        new("GEM: virtual equipment behavior", c => c.GemBehavior()),
     };
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1); // 회귀로 멈춘 섹션이 있어도 다음 섹션은 돈다
@@ -294,6 +298,184 @@ internal sealed class Checks
         finally
         {
             fake.Stop();
+        }
+    }
+
+    // 카탈로그의 모든 메시지를 보내는 쪽에서 보내고 표준 회신 SxF(y+1)이 오는지 본다
+    public async Task Catalog()
+    {
+        await using var gem = new Gem(this);
+        Check(await WaitUntil(() => gem.Virtual.IsCommunicating), "equipment establishes communication by itself (S1F13 -> S1F14)");
+        foreach (var spec in MessageCatalog.All)
+            foreach (bool fromEquipment in new[] { false, true }.Where(spec.IsSentBy))
+            {
+                var reply = await (fromEquipment ? gem.Equipment : gem.Host).SendAsync(spec.Message);
+                Check(reply != null && reply.Stream == spec.Message.Stream && reply.Function == spec.Message.Function + 1,
+                      $"{(fromEquipment ? "E->H" : "H->E")} {spec.Id,-9} -> {reply?.Name ?? "no reply"}");
+            }
+    }
+
+    // 가상 장비의 GEM 동작을 호스트가 보낸 메시지와 받은 보고로 확인한다
+    public async Task GemBehavior()
+    {
+        await using var gem = new Gem(this);
+        var inbox = gem.Inbox;
+        async Task<Item> Ask(string sml) => (await gem.Host.SendAsync(SecsMessage.Parse(sml)))?.Item ?? Item.L();
+        async Task<int> Ack(string sml) => await Ask(sml) is { Format: SecsFormat.B, Count: 1 } ack ? ack.GetValue<byte>() : -1;
+        async Task<int> Command(string command, string parameters = "") =>
+            await Ask($"""S2F41 W <L <A "{command}"> <L {parameters}>>""") is { Count: 2 } reply ? reply[0].GetValue<byte>() : -1;
+        bool IsEvent(SecsMessage m, uint ceid) => m.Name == "S6F11" && m.Item![1].GetValue<uint>() == ceid;
+        int Events(uint ceid) => inbox.Count(m => IsEvent(m, ceid));
+        int Alarms() => inbox.Count(m => m.Name == "S5F1");
+
+        Check(await WaitUntil(() => gem.Virtual.IsCommunicating) && inbox.Any(m => m.Name == "S1F13"), "connect -> equipment S1F13, host COMMACK 0 -> communicating");
+        var sv = await Ask("S1F3 W <L <U4 2> <U4 3> <U4 4> <U4 999>>");
+        Check(sv.Count == 4 && sv[0].GetValue<byte>() == 5 && sv[1].GetValue<byte>() == 1 && sv[2].GetString() == "PP001" && sv[3] is { Format: SecsFormat.L, Count: 0 },
+              "S1F3: ControlState 5, ProcessState IDLE, PPExecName, unknown SVID -> <L>");
+        Check((await Ask("S1F3 W <L>")).Count == 10, "S1F3 <L> -> all 10 SVs");
+        var svName = await Ask("S1F11 W <L <U4 8>>");
+        Check(svName[0][1].GetString() == "ChamberTemperature" && svName[0][2].GetString() == "degC", "S1F11 -> SV name and units");
+        Check((await Ask("S1F23 W <L <U4 321>>"))[0][2].Count == 2, "S1F23 ProcessProgramChanged -> its 2 DVs");
+
+        Check(await Ack("S2F15 W <L <L <U4 202> <F4 30>>>") == 0, "S2F15 TemperatureSetpoint 30 -> EAC 0");
+        Check(await Ack("S2F15 W <L <L <U4 999> <U4 1>>>") == 1, "S2F15 unknown ECID -> EAC 1");
+        Check(await Ack("S2F15 W <L <L <U4 202> <F4 99>> <L <U4 203> <U4 0>>>") == 3, "S2F15 one value out of range -> EAC 3");
+        var ec = await Ask("S2F13 W <L <U4 202> <U4 999>>");
+        Check(ec[0].GetValue<float>() == 30 && ec[1] is { Format: SecsFormat.L, Count: 0 }, "S2F13: rejected S2F15 changed nothing, unknown ECID -> <L>");
+        var ecName = await Ask("S2F29 W <L <U4 201>>");
+        Check(ecName[0][1].GetString() == "EstablishCommunicationsTimeout" && ecName[0][3].GetValue<ushort>() == 120, "S2F29 -> EC name, min, max, default, units");
+        Check(await Ack("""S2F31 W <A "2030010112000000">""") == 0 && (await Ask("S2F17 W")).GetString().StartsWith("20300101"), "S2F31 sets the clock, S2F17 reads it back");
+        Check(await Ack("""S2F31 W <A "20301301">""") == 1, "S2F31 bad time -> TIACK 1");
+        Check((await Ask("S2F25 W <B 0x01 0xFF>")).ToString() == "<B 0x01 0xFF>", "S2F25 loopback echoes the bytes");
+
+        Check(await Ack("""S2F23 W <L <U4 5> <A "000000"> <U4 3> <U4 1> <L <U4 9>>>""") == 3, "S2F23 period 0 -> TIAACK 3");
+        Check(await Ack("""S2F23 W <L <U4 5> <A "00000010"> <U4 3> <U4 1> <L <U4 999>>>""") == 4, "S2F23 unknown SVID -> TIAACK 4");
+        Check(await Ack("""S2F23 W <L <U4 5> <A "00000010"> <U4 3> <U4 1> <L <U4 9>>>""") == 0, "S2F23 3 samples every 100 ms -> TIAACK 0");
+        bool traced = await WaitUntil(() => inbox.Count(m => m.Name == "S6F1") == 3);
+        var samples = inbox.Where(m => m.Name == "S6F1").Select(m => m.Item!).ToArray();
+        Check(traced && samples.Select(s => s[1].GetValue<uint>()).SequenceEqual(new uint[] { 1, 2, 3 }) && samples[0][3][0].GetValue<float>() == 760,
+              "trace -> S6F1 samples 1, 2, 3 with ChamberPressure 760");
+
+        Check(await Ack("S2F33 W <L <U4 1> <L <L <U4 1> <L <U4 3> <U4 4> <U4 102>>>>>") == 0, "S2F33 report 1 = ProcessState, PPExecName, AlarmID -> DRACK 0");
+        Check(await Ack("S2F33 W <L <U4 2> <L <L <U4 1> <L <U4 3>>>>>") == 3, "S2F33 RPTID 1 again -> DRACK 3");
+        Check(await Ack("S2F33 W <L <U4 3> <L <L <U4 2> <L <U4 999>>>>>") == 4, "S2F33 unknown VID -> DRACK 4");
+        Check(await Ack("S2F35 W <L <U4 4> <L <L <U4 999> <L <U4 1>>>>>") == 4, "S2F35 unknown CEID -> LRACK 4");
+        Check(await Ack("S2F35 W <L <U4 5> <L <L <U4 310> <L <U4 9>>>>>") == 5, "S2F35 unknown RPTID -> LRACK 5");
+        Check(await Ack("S2F35 W <L <U4 6> <L <L <U4 310> <L <U4 1>>> <L <U4 330> <L <U4 1>>>>>") == 0, "S2F35 report 1 -> ProcessStarted, AlarmSet -> LRACK 0");
+        Check(await Ack("S2F35 W <L <U4 7> <L <L <U4 310> <L <U4 1>>>>>") == 3, "S2F35 ProcessStarted again -> LRACK 3");
+        Check(await Ack("S2F37 W <L <BOOLEAN T> <L <U4 999>>>") == 1, "S2F37 unknown CEID -> ERACK 1");
+        Check((await Ask("S6F19 W <U4 1>")).ToString() == Item.L(Item.U1(1), Item.A("PP001"), Item.U4(0)).ToString(), "S6F19 report 1 -> IDLE, PP001, AlarmID 0");
+        var s6f16 = await Ask("S6F15 W <U4 310>");
+        Check(s6f16[1].GetValue<uint>() == 310 && s6f16[2][0][0].GetValue<uint>() == 1, "S6F15 ProcessStarted -> S6F16 with report 1");
+
+        var badPp = await Ask("""S2F41 W <L <A "PP-SELECT"> <L <L <A "PPID"> <A "NOPE">>>>""");
+        Check(badPp[0].GetValue<byte>() == 3 && badPp[1][0][1].GetValue<byte>() == 2, "PP-SELECT unknown PPID -> HCACK 3, CPACK 2");
+        Check(await Command("PP-SELECT", """<L <A "PPID"> <A "PP002">>""") == 0 && (await Ask("S1F3 W <L <U4 4>>"))[0].GetString() == "PP002" && await WaitUntil(() => Events(320) == 1),
+              "PP-SELECT PP002 -> HCACK 0, PPExecName PP002, event PPSelected");
+        Check(await Command("FLY") == 1 && await Command("PAUSE") == 2, "unknown command -> HCACK 1, PAUSE while IDLE -> 2");
+        Check(await Command("START") == 4 && await WaitUntil(() => Events(310) == 1), "START -> HCACK 4, then event ProcessStarted");
+        var report = inbox.First(m => IsEvent(m, 310)).Item![2][0][1];
+        Check(report[0].GetValue<byte>() == 2 && report[1].GetString() == "PP002", "ProcessStarted carries report 1: EXECUTING, PP002");
+        Check(await Command("START") == 5, "START while EXECUTING -> HCACK 5");
+        Check(await Command("PAUSE") == 0 && await Command("PAUSE") == 5 && await Command("RESUME") == 0 && await WaitUntil(() => Events(311) == 1 && Events(312) == 1),
+              "PAUSE -> 0, again -> 5, RESUME -> 0, events ProcessPaused/Resumed");
+        Check(await Command("STOP") == 0 && await WaitUntil(() => Events(313) == 1) && await Command("STOP") == 5, "STOP -> 0, event ProcessStopped, STOP while IDLE -> 5");
+        Check(await Ack("S2F15 W <L <L <U4 203> <U4 1>>>") == 0 && await Command("START") == 4 && await WaitUntil(() => Events(315) == 1)
+              && (await Ask("S1F3 W <L <U4 10>>"))[0].GetValue<uint>() == 1, "ProcessTime 1 s -> START ends with event ProcessCompleted, WaferCount 1");
+        Check((await Ask("""S2F49 W <L <U4 1> <A ""> <A "PP-SELECT"> <L <L <A "PPID"> <A "PP001">>>>"""))[0].GetValue<byte>() == 0, "S2F49 enhanced PP-SELECT PP001 -> HCACK 0");
+
+        Check(await Ack("S5F3 W <L <B 0x00> <U4 2>>") == 0 && await Ack("S5F3 W <L <B 0x80> <U4 99>>") == 1, "S5F3 disable alarm 2 -> ACKC5 0, unknown ALID -> 1");
+        gem.Virtual.SetAlarm(1, true);
+        bool alarmed = await WaitUntil(() => Events(330) == 1);
+        var messages = inbox.ToList();
+        var s5f1 = messages.Find(m => m.Name == "S5F1")?.Item;
+        Check(alarmed && s5f1?[0].GetValue<byte>() == 0x84 && messages.FindIndex(m => m.Name == "S5F1") < messages.FindIndex(m => IsEvent(m, 330))
+              && messages.First(m => IsEvent(m, 330)).Item![2][0][1][2].GetValue<uint>() == 1, "alarm 1 set -> S5F1 ALCD 0x84, then event AlarmSet with AlarmID 1");
+        gem.Virtual.SetAlarm(2, true);
+        Check(await WaitUntil(() => Events(330) == 2) && Alarms() == 1, "alarm 2 set with its report disabled -> no S5F1, event AlarmSet still sent");
+        var listed = await Ask("S5F5 W <U4>");
+        Check(listed.Count == 3 && listed[0][0].GetValue<byte>() == 0x84 && listed[2][0].GetValue<byte>() == 0x01, "S5F5 all -> ALCD 0x84 for set alarm 1, 0x01 for clear alarm 3");
+        Check((await Ask("S5F7 W")).Count == 2 && (await Ask("S1F3 W <L <U4 6>>"))[0].ToString() == Item.L(Item.U4(1), Item.U4(2)).ToString(),
+              "S5F7 -> 2 enabled alarms, SV AlarmsSet -> [1, 2]");
+        gem.Virtual.SetAlarm(1, false);
+        Check(await WaitUntil(() => Alarms() == 2) && inbox.Last(m => m.Name == "S5F1").Item![0].GetValue<byte>() == 0x04, "alarm 1 cleared -> S5F1 ALCD 0x04");
+
+        Check(await Ack("""S7F1 W <L <A "PP001"> <U4 10>>""") == 1, "S7F1 existing PPID -> PPGNT 1");
+        Check(await Ack("""S7F3 W <L <A "PP003"> <A "STEP1 TEMP=40">>""") == 0 && await WaitUntil(() => Events(321) == 1), "S7F3 PP003 -> ACKC7 0, event ProcessProgramChanged");
+        Check((await Ask("S7F19 W")).Items.Select(i => i.GetString()).SequenceEqual(new[] { "PP001", "PP002", "PP003" }), "S7F19 -> PP001, PP002, PP003");
+        Check((await Ask("""S7F5 W <A "PP003">"""))[1].GetString() == "STEP1 TEMP=40", "S7F5 PP003 -> the stored body");
+        Check(await Ack("""S7F17 W <L <A "PP003">>""") == 0 && await Ack("""S7F17 W <L <A "PP003">>""") == 4 && (await Ask("""S7F5 W <A "PP003">""")).Count == 0,
+              "S7F17 PP003 -> 0, again -> ACKC7 4, S7F5 -> <L>");
+        const string formatted = """S7F23 W <L <A "FPP9"> <A "SIMULATOR"> <A "1.0"> <L <L <U2 1> <L <F4 25>>>>>""";
+        Check(await Ack(formatted) == 0 && (await Ask("""S7F25 W <A "FPP9">""")).ToString() == SecsMessage.Parse(formatted).Item!.ToString(), "S7F23 then S7F25 -> the same formatted PP");
+        Check(await Ack("""S10F3 W <L <B 0> <A "hello">>""") == 0 && await Ack("""S10F3 W <L <B 7> <A "hello">>""") == 2, "S10F3 TID 0 -> ACKC10 0, TID 7 -> 2");
+
+        var carriers = await Ask("""S14F1 W <L <A ""> <A "Carrier"> <L> <L> <L <A "Usage">>>""");
+        Check(carriers[0].Count == 2 && carriers[0][0][1][0][1].GetString() == "PRODUCT" && carriers[1][0].GetValue<byte>() == 0, "S14F1 Carrier -> 2 objects with Usage, OBJACK 0");
+        var few = await Ask("""S14F1 W <L <A ""> <A "Carrier"> <L> <L <L <A "SubstrateCount"> <U1 20> <U1 2>>> <L>>""");
+        Check(few[0].Count == 1 && few[0][0][0].GetString() == "CARRIER-02", "S14F1 filter SubstrateCount < 20 -> CARRIER-02");
+        Check((await Ask("""S14F1 W <L <A ""> <A "Robot"> <L> <L> <L>>"""))[1][1][0][0].GetValue<uint>() == 2, "S14F1 unknown type -> ERRCODE 2");
+        Check((await Ask("""S14F3 W <L <A ""> <A "Carrier"> <L <A "CARRIER-01">> <L <L <A "Usage"> <A "TEST">>>>"""))[1][0].GetValue<byte>() == 0
+              && (await Ask("""S14F1 W <L <A ""> <A "Carrier"> <L <A "CARRIER-01">> <L> <L <A "Usage">>>"""))[0][0][1][0][1].GetString() == "TEST",
+              "S14F3 Usage TEST -> OBJACK 0, S14F1 reads TEST");
+        var readOnly = await Ask("""S14F3 W <L <A ""> <A "Carrier"> <L <A "CARRIER-01">> <L <L <A "Capacity"> <U1 1>>>>""");
+        Check(readOnly[1][0].GetValue<byte>() == 1 && readOnly[1][1][0][0].GetValue<uint>() == 5, "S14F3 read-only Capacity -> OBJACK 1, ERRCODE 5");
+        Check((await Ask("""S14F5 W <A "">"""))[0].Count == 3 && (await Ask("""S14F7 W <L <A ""> <L <A "Substrate">>>"""))[0][0][1].Items.Any(a => a.GetString() == "LotID"),
+              "S14F5 -> 3 types, S14F7 Substrate -> its attributes");
+        const string create = """S14F9 W <L <A ""> <A "ControlJob"> <L <L <A "ObjID"> <A "CJ-9">>>>""";
+        var created = await Ask(create);
+        Check(created[0].GetString() == "ControlJob:CJ-9" && created[2][0].GetValue<byte>() == 0, "S14F9 ControlJob CJ-9 -> OBJSPEC ControlJob:CJ-9, OBJACK 0");
+        Check((await Ask(create))[2][1][0][0].GetValue<uint>() == 11, "S14F9 same ObjID -> ERRCODE 11");
+        Check((await Ask("""S14F11 W <L <A "ControlJob:CJ-9"> <L>>"""))[0].GetValue<byte>() == 0
+              && (await Ask("""S14F11 W <L <A "ControlJob:CJ-9"> <L>>"""))[1][0][0].GetValue<uint>() == 3, "S14F11 delete -> OBJACK 0, again -> ERRCODE 3");
+
+        Check((await gem.Host.SendAsync(SecsMessage.Parse("S2F41 W <U4 1>")))?.Name == "S2F0", "malformed S2F41 -> S2F0");
+        Check(await Ack("S1F15 W") == 0 && (await gem.Host.SendAsync(SecsMessage.Parse("S1F3 W <L>")))?.Name == "S1F0", "S1F15 -> OFLACK 0, then S1F3 -> S1F0 (HOST OFF-LINE)");
+        Check(await Ack("S1F17 W") == 0 && await WaitUntil(() => Events(300) == 1) && await Ack("S1F17 W") == 2, "S1F17 -> ONLACK 0, event ControlStateRemote, again -> ONLACK 2");
+        Check((await gem.Equipment.SendAsync(SecsMessage.Parse("""S7F3 W <L <A "UP1"> <A "BODY">>""")))?.Item?.GetValue<byte>() == 0
+              && (await gem.Equipment.SendAsync(SecsMessage.Parse("""S7F5 W <A "UP1">""")))?.Item?[1].GetString() == "BODY", "virtual host keeps a PP from S7F3 and returns it on S7F5");
+    }
+
+    // 가상 장비(Passive) <-> 가상 호스트(Active). 어느 쪽이든 처리기가 모르는 메시지를 받으면 실패로 센다.
+    private sealed class Gem : IAsyncDisposable
+    {
+        public Gem(Checks checks)
+        {
+            int port = FreePort();
+            Equipment = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Passive, IpAddress = "127.0.0.1", Port = port, IsEquipment = true, T3 = TimeSpan.FromSeconds(3) });
+            Host = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Active, IpAddress = "127.0.0.1", Port = port, T3 = TimeSpan.FromSeconds(3), T5 = TimeSpan.FromMilliseconds(200) });
+            Virtual = new VirtualEquipment(Equipment);
+            var virtualHost = new VirtualHost();
+            async Task Handle(PrimaryMessageEventArgs e, Func<PrimaryMessageEventArgs, Task<bool>> handle, string who)
+            {
+                if (await handle(e)) return;
+                checks.Check(false, $"{who} has no reply for {e.Message.Name}");
+                if (e.Message.ReplyExpected) await e.ReplyAsync(new SecsMessage(e.Message.Stream, 0, false)); // 보낸 쪽이 T3까지 기다리지 않게
+            }
+            checks.OnPrimary(Equipment, e => Handle(e, Virtual.HandleAsync, "virtual equipment"));
+            checks.OnPrimary(Host, e =>
+            {
+                Inbox.Enqueue(e.Message);
+                return Handle(e, virtualHost.HandleAsync, "virtual host");
+            });
+            Equipment.Start();
+            Host.Start();
+        }
+
+        public HsmsConnection Host { get; }
+
+        public HsmsConnection Equipment { get; }
+
+        public VirtualEquipment Virtual { get; }
+
+        /// <summary>호스트가 받은 1차 메시지 (받은 순서).</summary>
+        public ConcurrentQueue<SecsMessage> Inbox { get; } = new();
+
+        public async ValueTask DisposeAsync()
+        {
+            Virtual.Dispose();
+            await Host.StopAsync();
+            await Equipment.StopAsync();
         }
     }
 

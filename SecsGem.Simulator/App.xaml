@@ -1,4 +1,46 @@
 <Application x:Class="SecsGem.Simulator.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             StartupUri="MainWindow.xaml" />
+             xmlns:vm="clr-namespace:SecsGem.Simulator.ViewModels">
+    <!-- 첫 창은 App.OnStartup이 DI 컨테이너에서 꺼내 띄운다 (StartupUri 없음) -->
+    <Application.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible" />
+
+        <!-- 검사 결과 아이콘: ○ 아직, … 실행 중, ✔ 통과, ✘ 실패 -->
+        <Style x:Key="OutcomeIcon" TargetType="TextBlock">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Text" Value="○" />
+            <Setter Property="Foreground" Value="Gray" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Outcome}" Value="{x:Static vm:Outcome.Running}">
+                    <Setter Property="Text" Value="…" />
+                    <Setter Property="Foreground" Value="DarkOrange" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Outcome}" Value="{x:Static vm:Outcome.Passed}">
+                    <Setter Property="Text" Value="✔" />
+                    <Setter Property="Foreground" Value="SeaGreen" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Outcome}" Value="{x:Static vm:Outcome.Failed}">
+                    <Setter Property="Text" Value="✘" />
+                    <Setter Property="Foreground" Value="Crimson" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 검사 결과 색 글자 -->
+        <Style x:Key="OutcomeText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="Gray" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Outcome}" Value="{x:Static vm:Outcome.Running}">
+                    <Setter Property="Foreground" Value="DarkOrange" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Outcome}" Value="{x:Static vm:Outcome.Passed}">
+                    <Setter Property="Foreground" Value="SeaGreen" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Outcome}" Value="{x:Static vm:Outcome.Failed}">
+                    <Setter Property="Foreground" Value="Crimson" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Application.Resources>
+</Application>

@@ -6,14 +6,17 @@ SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러
 - **HSMS-SS (SEMI E37.1)**: Active/Passive 접속, Select·Linktest·Separate·Reject, T3/T5/T6/T7/T8 타이머, 자동 재접속
 - **설비 쪽 오류 보고**: `IsEquipment = true`면 S9F1(모르는 Device ID)·S9F7(깨진 데이터)·S9F9(T3 초과)를 자동으로 보낸다
 
+시험용으로 GEM 가상 장비·가상 호스트와 표준 메시지 46개를 주고받는 시뮬레이터가 있다.
+
 ## 구성
 
 | 폴더 | 내용 |
 |---|---|
 | `SecsGem/` | 라이브러리 (의존성: log4net 3.3.1) |
-| `SecsGem.Tests/` | 회귀 테스트 검사 모음(`SelfTest.cs`) — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속 |
+| `SecsGem.Simulation/` | 시험용 GEM 가상 장비(`VirtualEquipment`)·가상 호스트(`VirtualHost`)와 표준 메시지 목록(`MessageCatalog`) — 시뮬레이터와 회귀 테스트가 같이 쓴다 |
+| `SecsGem.Tests/` | 회귀 테스트 검사 모음(`SelfTest.cs`) — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속, 표준 메시지 전부 보내기, GEM 동작 |
 | `SecsGem.SelfTest/` | 회귀 테스트 콘솔 실행기 — 실패가 있으면 종료 코드 1 |
-| `SecsGem.Simulator/` | WPF 시뮬레이터 — **회귀 테스트** 탭(같은 검사를 화면으로)과 **시뮬레이터** 탭(Host·Equipment 역할로 SML 메시지 주고받기) |
+| `SecsGem.Simulator/` | WPF 시뮬레이터 (MVVM + DI) — **회귀 테스트** 탭(같은 검사를 화면으로)과 **시뮬레이터** 탭(Host·Equipment 역할로 표준 메시지 주고받기) |
 
 ## 개발 흐름
 
@@ -75,21 +78,107 @@ dotnet run --project SecsGem.Simulator
 창에는 탭이 두 개 있다: **회귀 테스트**(아래 [회귀 테스트](#회귀-테스트) 참고)와 **시뮬레이터**. 아래는 시뮬레이터 탭 사용법이다.
 
 1. 역할(Host/Equipment), 모드(Active/Passive), IP, Port, Device ID를 고르고 **시작**. 보통 Host는 Active, Equipment는 Passive다. Passive의 IP는 접속을 받을 내 IP다(`0.0.0.0` = 모든 네트워크).
-2. 보낼 메시지 창에 SML을 쓰고 **보내기**. W-bit 메시지는 회신을 T3까지 기다린다.
-3. 로그 창에는 라이브러리 로그가 그대로 나온다: 연결 상태, 주고받은 메시지의 SML(SEND/RECV, 같은 SystemBytes끼리 짝), 오류.
+2. 왼쪽 **표준 메시지** 목록에서 보낼 메시지를 고른다. 지금 역할이 보내는 메시지만 스트림별로 나오고, 검색 칸에 `S7`, `Trace`, `알람`처럼 SxFy·이름·설명으로 찾는다. 고르면 목록 아래에 설명(무엇을 하고 무엇으로 회신받는지)이 나오고 가운데 창에 SML이 채워진다.
+3. SML을 그대로 또는 고쳐서 **보내기**. 목록에 없는 메시지도 직접 쓰면 된다. W-bit 메시지는 회신을 T3까지 기다린다.
+4. 오른쪽 로그에는 라이브러리 로그가 그대로 나온다: 연결 상태, 주고받은 메시지의 SML(SEND/RECV, 같은 SystemBytes끼리 짝), 오류.
 
-받은 W-bit 메시지 중 아래는 자동으로 회신한다.
+받은 메시지에는 역할에 따라 가상 장비나 가상 호스트가 회신한다(**자동 회신**, 기본 켜짐).
 
-| 받은 메시지 | 역할 | 자동 회신 |
-|---|---|---|
-| S1F1 Are You There | 둘 다 | S1F2 — Equipment는 `<L <A "SIMULATOR"> <A "1.0">>`, Host는 `<L>` |
-| S1F13 Establish Communications | 둘 다 | S1F14 — COMMACK 0 |
-| S5F1 Alarm Report | Host | S5F2 — ACKC5 0 |
-| S6F11 Event Report | Host | S6F12 — ACKC6 0 |
+- **Equipment 역할 = [가상 장비](#가상-장비)**: 표준 메시지 목록의 Host → Equipment 메시지 전부에 회신한다. 연결되면 S1F13으로 통신을 확립하고(COMMACK 0을 받을 때까지 EC 201초마다 다시), 그 뒤 상태가 바뀔 때 S6F11·S5F1·S6F1을 스스로 보낸다. 아래 **가상 장비** 칸에 통신·제어·공정 상태와 알람, 트레이스, 리포트, PP가 나오고, 알람 **발생**/**해제**와 이벤트 **보고** 버튼으로 장비 쪽 보고를 일으킨다.
+- **Host 역할 = 가상 호스트**: S1F1(빈 `<L>`), S1F13(COMMACK 0), S2F17(지금 시각), S5F1·S6F1·S6F11·S7F1(0), S7F3(PP 저장), S7F5(저장한 PP), S10F1(ACKC10 0)에 회신한다.
 
-그 밖의 W-bit 메시지는 화면에 "회신 대기"로 표시된다. 같은 Stream의 Function+1 메시지(또는 거절용 F0)를 써서 보내면 그 메시지의 회신으로 간다. 상대의 T3 안에 보내야 하고, 기다리는 메시지는 마지막 1건뿐이다.
+자동 회신이 모르는 W-bit 메시지와 자동 회신을 끈 동안 받은 W-bit 메시지는 "회신 대기"로 표시된다. 같은 Stream의 Function+1 메시지(또는 거절용 F0)를 써서 보내면 그 메시지의 회신으로 간다. 상대의 T3 안에 보내야 하고, 기다리는 메시지는 마지막 1건뿐이다.
 
 PC 한 대에서 시험하려면 시뮬레이터를 두 개 띄워서 하나는 Equipment·Passive, 하나는 Host·Active로 같은 Port에서 시작한다.
+
+### 구조 (MVVM + DI)
+
+패키지: CommunityToolkit.Mvvm 8.4.2, Microsoft.Extensions.DependencyInjection 8.0.1.
+
+| 위치 | 내용 |
+|---|---|
+| `App.xaml.cs` | 구성 루트: `Dispatcher`, 회귀 테스트 목록(`SelfTest.All`), 표준 메시지 목록, 뷰모델, 창, 로그 어펜더를 컨테이너에 싱글턴으로 등록하고 `MainWindow`를 꺼내 띄운다. 객체는 모두 생성자로 받는다 |
+| `ViewModels/` | `MainViewModel` → `TestsViewModel`(회귀 테스트 탭, 섹션은 `TestSectionViewModel`)과 `SimulatorViewModel`(시뮬레이터 탭). 속성은 `[ObservableProperty]`, 버튼은 `[RelayCommand]`(실행 가능 여부 포함) |
+| `Views/` | XAML 바인딩. 코드 비하인드는 `InitializeComponent`뿐이고, `MainWindow`만 닫을 때 연결을 정리한다. 로그 TextBox는 `LogBox.Source` 연결 속성으로 붙인다 |
+| `Services/UiLogAppender.cs` | log4net 로그를 탭별 로그로 보낸다 (회귀 테스트가 만든 연결의 로그는 회귀 테스트 탭으로) |
+
+## 표준 메시지
+
+시뮬레이터 목록과 회귀 테스트가 같이 쓰는 목록은 `SecsGem.Simulation/MessageCatalog.cs` 한 곳에 있다. 메시지마다 보내는 쪽, 예제 SML, 설명(본문 구조와 회신 코드)이 있다.
+
+| 스트림 | Host → Equipment | Equipment → Host |
+|---|---|---|
+| S1 Equipment Status | F1 Are You There, F3 SV 값, F11 SV 이름, F13 통신 확립, F15 OFF-LINE, F17 ON-LINE, F21 DV 이름, F23 CE 이름 | F1, F13 |
+| S2 Equipment Control and Diagnostics | F13 EC 값, F15 EC 변경, F17 시계, F23 트레이스 시작, F25 루프백, F29 EC 이름, F31 시계 설정, F33 리포트 정의, F35 이벤트-리포트 연결, F37 이벤트 보고 켜기/끄기, F41 원격 명령, F49 확장 원격 명령 | F17 |
+| S5 Exception (Alarm) Reporting | F3 알람 보고 켜기/끄기, F5 알람 목록, F7 켜진 알람 목록 | F1 알람 보고 |
+| S6 Data Collection | F15 이벤트 리포트 요청, F19 리포트 요청 | F1 트레이스 데이터, F11 이벤트 보고 |
+| S7 Process Program Management | F1 PP 보내도 되나, F3 PP 보내기, F5 PP 요청, F17 PP 삭제, F19 PP 목록, F23 형식 PP 보내기, F25 형식 PP 요청 | F1, F3, F5 |
+| S10 Terminal Services | F3 한 줄 표시, F5 여러 줄 표시, F9 브로드캐스트 | F1 터미널 요청 |
+| S14 Object Services (E39) | F1 속성 읽기, F3 속성 쓰기, F5 종류 목록, F7 속성 이름, F9 생성, F11 삭제 | |
+
+- 가상 장비는 본문 형식이 틀리면(아이템 수·포맷·범위) SxF0으로 거절한다. HOST OFF-LINE(S1F15 뒤)에서는 S1F13·S1F17 말고 전부 SxF0이다.
+- 메시지 추가: `MessageCatalog.All`에 한 줄 넣고 가상 장비(`VirtualEquipment.Respond`)나 가상 호스트에 회신을 만든다. 회귀 테스트의 catalog 섹션이 목록 전부를 보내 SxF(y+1) 회신을 확인하므로, 회신을 빠뜨리면 그 섹션이 실패한다.
+
+## 가상 장비
+
+`SecsGem.Simulation/VirtualEquipment.cs`. 가진 ID와 값은 아래가 전부다. 상태는 메모리에만 있다: 연결이 끊겼다 다시 붙어도 남고, 시뮬레이터에서 정지 → 시작하면 처음 값으로 돌아간다.
+
+**변수** (S1F3·S1F11·S1F21, 리포트의 VID)
+
+| ID | 이름 | 값 |
+|---|---|---|
+| 1 | Clock | A, EC 200 형식의 지금 시각 (S2F31로 맞춘다) |
+| 2 | ControlState | U1 5 = ONLINE REMOTE, 3 = HOST OFF-LINE |
+| 3 | ProcessState | U1 1 = IDLE, 2 = EXECUTING, 3 = PAUSED |
+| 4 | PPExecName | A, 선택된 PP (처음 PP001) |
+| 5 / 6 / 7 | AlarmsEnabled / AlarmsSet / EventsEnabled | `<L <U4>...>` |
+| 8 | ChamberTemperature | F4 degC, EC 202 ± 0.5 |
+| 9 | ChamberPressure | F4 Torr, IDLE 760, 그 밖 0.05 |
+| 10 | WaferCount | U4, 공정이 끝날 때마다 +1 |
+| 100 (DV) | PPChangeName | A, 바뀐 PP |
+| 101 (DV) | PPChangeStatus | U1 1 = 생성, 2 = 수정, 3 = 삭제 |
+| 102 (DV) | AlarmID | U4, 발생·해제된 알람 |
+
+**장비 상수** (S2F13·S2F15·S2F29)
+
+| ID | 이름 | 포맷 | 범위 | 처음 값 |
+|---|---|---|---|---|
+| 200 | TimeFormat | U1 | 0~1 | 1 (0 = `YYMMDDhhmmss`, 1 = `YYYYMMDDhhmmsscc`) |
+| 201 | EstablishCommunicationsTimeout | U2 | 1~120 | 10 s |
+| 202 | TemperatureSetpoint | F4 | 0~400 | 25 degC |
+| 203 | ProcessTime | U4 | 1~3600 | 5 s |
+
+**수집 이벤트** (S6F11은 S2F35로 연결한 리포트만 싣는다. 처음에는 모든 이벤트가 켜져 있고 연결된 리포트는 없다)
+
+| CEID | 이름 | 보고 시점 | 유효한 DV |
+|---|---|---|---|
+| 300 | ControlStateRemote | S1F17로 온라인이 될 때 | |
+| 310~315 | ProcessStarted, Paused, Resumed, Stopped, Aborted, Completed | 원격 명령, 공정 끝 | |
+| 320 | PPSelected | PP-SELECT | |
+| 321 | ProcessProgramChanged | S7F3 저장, S7F17 삭제 | 100, 101 |
+| 330 / 331 | AlarmSet / AlarmCleared | 알람 발생 / 해제 | 102 |
+
+**알람** (처음에는 모두 보고 켜짐. ALCD = 발생이면 0x80 + 분류)
+
+| ALID | 이름 | 분류 |
+|---|---|---|
+| 1 | Chamber temperature high | 4 공정 파라미터 오류 |
+| 2 | Vacuum pump failure | 5 복구 불가 오류 |
+| 3 | Door open | 1 인명 안전 |
+
+**원격 명령** (S2F41·S2F49, HCACK 1 = 없는 명령, 2 = 지금은 불가, 5 = 이미 그 상태)
+
+| 명령 | 될 때 | 회신 → 이벤트 |
+|---|---|---|
+| START | IDLE | 4 → 310, EC 203초 뒤 315 (WaferCount +1, 일시 정지한 시간은 빼고 센다) |
+| PAUSE / RESUME | EXECUTING / PAUSED | 0 → 311 / 312 |
+| STOP / ABORT | EXECUTING, PAUSED | 0 → 313 / 314 |
+| PP-SELECT (파라미터 `PPID`) | IDLE | 0 → 320. 없는 PPID·파라미터 오류는 3 |
+
+**PP와 오브젝트**
+
+- PP: `PP001`(A, `STEP1 TEMP=25 TIME=60;STEP2 TEMP=30 TIME=120`), `PP002`(B `01 02 03 04`). 공정이 도는 동안(EXECUTING·PAUSED) 그 PP는 덮어쓰거나 지울 수 없다(ACKC7 1).
+- S14 오브젝트(OBJSPEC `""`): Carrier `CARRIER-01`·`CARRIER-02`(Capacity, SubstrateCount, LocationID, **Usage**), Substrate `W01`~`W03`(**LotID**, SubstState, SubstProcState), ControlJob(S14F9로 만든다, **ProcessOrderMgmt**). 모든 종류에 ObjID·ObjType이 있다. 굵은 속성만 S14F3으로 바꿀 수 있다(그 밖은 ERRCODE 5).
 
 ## 회귀 테스트
 
@@ -103,6 +192,7 @@ dotnet run --project SecsGem.SelfTest
 - 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다. 검사는 빈 포트를 쓰고, 검사가 만든 연결의 로그는 회귀 테스트 탭에만 나온다.
 - 섹션끼리는 독립이다. 한 섹션이 1분을 넘기거나 예상 못 한 예외를 던지면 실패 하나로 보고하고 다음 섹션으로 넘어간다.
 - HSMS 바이트 검사는 라이브러리 인코더를 쓰지 않고 손으로 만든 SEMI E37 프레임과 비교한다. 같은 코드끼리만 통신시키면 양쪽이 똑같이 틀려도 통과하기 때문이다.
+- 스트림·펑션은 두 섹션이 지킨다: **SxFy catalog**는 표준 메시지 전부를 보내는 쪽 역할로 보내 회신이 SxF(y+1)인지, **GEM: virtual equipment behavior**는 회신 값·ACK 코드, 이벤트·알람 보고와 그 순서, 트레이스, 원격 명령에 따른 상태 변화를 본다.
 
 검사 추가: 기존 섹션이면 그 메서드에 `Check(...)` 한 줄, 새 섹션이면 `Checks`에 메서드를 만들고 `SelfTest.All`에 한 줄을 넣는다. 콘솔과 회귀 테스트 탭 양쪽에 바로 나온다.
 
@@ -110,7 +200,7 @@ dotnet run --project SecsGem.SelfTest
 // SelfTest.All에 한 줄
 new("S2F41 remote command", c => c.RemoteCommand()),
 
-// Checks 클래스에 메서드 (연결 만들기는 Loopback 섹션 참고)
+// Checks 클래스에 메서드 (연결 만들기는 Loopback 섹션, 가상 장비와 붙이기는 GemBehavior 참고)
 public async Task RemoteCommand()
 {
     var reply = await host.SendAsync(new SecsMessage(2, 41, true, Item.L(Item.A("START"), Item.L())));
@@ -121,4 +211,5 @@ public async Task RemoteCommand()
 
 ## 포함하지 않은 것
 
-GEM 상태 모델(S1F13 통신 상태, Online/Offline 제어 상태, 이벤트·알람 리포트 관리), SECS-I(RS-232), HSMS-GS.
+- 라이브러리: GEM 상태 모델(통신·제어 상태, 이벤트·알람 리포트 관리)은 라이브러리에 없고 가상 장비에 시험용으로만 있다. SECS-I(RS-232), HSMS-GS.
+- 가상 장비: S3 캐리어 관리(E87), S4, S12 웨이퍼 맵, S16 프로세스 잡(E40), 스풀링(S2F43·S6F23), 리밋 모니터링(S2F45), 멀티 블록 문의(S2F39·S6F5), 상태 저장.
