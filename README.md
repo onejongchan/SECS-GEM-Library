@@ -177,7 +177,7 @@ PC 한 대에서 시험하려면 시뮬레이터를 두 개 띄워서 하나는 
 
 **PP와 오브젝트**
 
-- PP: `PP001`(A, `STEP1 TEMP=25 TIME=60;STEP2 TEMP=30 TIME=120`), `PP002`(B `01 02 03 04`). 공정이 도는 동안(EXECUTING·PAUSED) 그 PP는 덮어쓰거나 지울 수 없다(ACKC7 1).
+- PP: `PP001`(A, `STEP1 TEMP=25 TIME=60;STEP2 TEMP=30 TIME=120`), `PP002`(B `01 02 03 04`). S7F3의 PPBODY는 SEMI E5대로 B·A·정수 배열(I1~I8, U1~U8)만 받고, 그 밖(L, BOOLEAN, J, F4, F8)은 S7F0으로 거절한다(가상 호스트도 같다). 공정이 도는 동안(EXECUTING·PAUSED) 그 PP는 덮어쓰거나 지울 수 없다(ACKC7 1).
 - S14 오브젝트(OBJSPEC `""`): Carrier `CARRIER-01`·`CARRIER-02`(Capacity, SubstrateCount, LocationID, **Usage**), Substrate `W01`~`W03`(**LotID**, SubstState, SubstProcState), ControlJob(S14F9로 만든다, **ProcessOrderMgmt**). 모든 종류에 ObjID·ObjType이 있다. 굵은 속성만 S14F3으로 바꿀 수 있다(그 밖은 ERRCODE 5).
 
 ## 회귀 테스트

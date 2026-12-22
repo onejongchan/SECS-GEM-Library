@@ -401,11 +401,18 @@ internal sealed class Checks
         Check(await WaitUntil(() => Alarms() == 2) && inbox.Last(m => m.Name == "S5F1").Item![0].GetValue<byte>() == 0x04, "alarm 1 cleared -> S5F1 ALCD 0x04");
 
         Check(await Ack("""S7F1 W <L <A "PP001"> <U4 10>>""") == 1, "S7F1 existing PPID -> PPGNT 1");
-        Check(await Ack("""S7F3 W <L <A "PP003"> <A "STEP1 TEMP=40">>""") == 0 && await WaitUntil(() => Events(321) == 1), "S7F3 PP003 -> ACKC7 0, event ProcessProgramChanged");
+        Check(await Ack("""S7F3 W <L <A "PP003"> <B 0x10 0x20 0x30 0x40>>""") == 0 && await WaitUntil(() => Events(321) == 1),
+              "S7F3 PP003 binary PPBODY -> ACKC7 0, event ProcessProgramChanged");
         Check((await Ask("S7F19 W")).Items.Select(i => i.GetString()).SequenceEqual(new[] { "PP001", "PP002", "PP003" }), "S7F19 -> PP001, PP002, PP003");
-        Check((await Ask("""S7F5 W <A "PP003">"""))[1].GetString() == "STEP1 TEMP=40", "S7F5 PP003 -> the stored body");
+        Check((await Ask("""S7F5 W <A "PP003">"""))[1].ToString() == Item.B(0x10, 0x20, 0x30, 0x40).ToString(), "S7F5 PP003 -> the same binary body");
         Check(await Ack("""S7F17 W <L <A "PP003">>""") == 0 && await Ack("""S7F17 W <L <A "PP003">>""") == 4 && (await Ask("""S7F5 W <A "PP003">""")).Count == 0,
               "S7F17 PP003 -> 0, again -> ACKC7 4, S7F5 -> <L>");
+        Check(await Ack("""S7F3 W <L <A "PP-A"> <A "STEP1 TEMP=40">>""") == 0 && await Ack("""S7F3 W <L <A "PP-U"> <U2 1 2 3>>""") == 0,
+              "S7F3 A and U2 PPBODY -> ACKC7 0 (E5 allows B, A, I, U)");
+        Check((await gem.Host.SendAsync(SecsMessage.Parse("""S7F3 W <L <A "PP-L"> <L <A "STEP1">>>""")))?.Name == "S7F0"
+              && (await gem.Host.SendAsync(SecsMessage.Parse("""S7F3 W <L <A "PP-F"> <F4 1.5>>""")))?.Name == "S7F0"
+              && (await Ask("""S7F5 W <A "PP-L">""")).Count == 0,
+              "S7F3 L or F4 PPBODY -> S7F0, nothing stored");
         const string formatted = """S7F23 W <L <A "FPP9"> <A "SIMULATOR"> <A "1.0"> <L <L <U2 1> <L <F4 25>>>>>""";
         Check(await Ack(formatted) == 0 && (await Ask("""S7F25 W <A "FPP9">""")).ToString() == SecsMessage.Parse(formatted).Item!.ToString(), "S7F23 then S7F25 -> the same formatted PP");
         Check(await Ack("""S10F3 W <L <B 0> <A "hello">>""") == 0 && await Ack("""S10F3 W <L <B 7> <A "hello">>""") == 2, "S10F3 TID 0 -> ACKC10 0, TID 7 -> 2");
@@ -434,6 +441,7 @@ internal sealed class Checks
         Check(await Ack("S1F17 W") == 0 && await WaitUntil(() => Events(300) == 1) && await Ack("S1F17 W") == 2, "S1F17 -> ONLACK 0, event ControlStateRemote, again -> ONLACK 2");
         Check((await gem.Equipment.SendAsync(SecsMessage.Parse("""S7F3 W <L <A "UP1"> <A "BODY">>""")))?.Item?.GetValue<byte>() == 0
               && (await gem.Equipment.SendAsync(SecsMessage.Parse("""S7F5 W <A "UP1">""")))?.Item?[1].GetString() == "BODY", "virtual host keeps a PP from S7F3 and returns it on S7F5");
+        Check((await gem.Equipment.SendAsync(SecsMessage.Parse("""S7F3 W <L <A "UP2"> <BOOLEAN T>>""")))?.Name == "S7F0", "virtual host rejects a BOOLEAN PPBODY -> S7F0");
     }
 
     // 가상 장비(Passive) <-> 가상 호스트(Active). 어느 쪽이든 처리기가 모르는 메시지를 받으면 실패로 센다.

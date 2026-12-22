@@ -92,8 +92,8 @@ public static class MessageCatalog
 
         // S7 Process Program Management
         Both("Process Program Load Inquire", "PP를 보내도 되는지 <L PPID LENGTH>. → S7F2 PPGNT 0 = 허가, 1 = 이미 있음, 2 = 공간 부족, 3 = 잘못된 PPID", """S7F1 W <L <A "PP003"> <U4 64>>"""),
-        Both("Process Program Send", "PP 저장 <L PPID PPBODY>(본문은 A 또는 B). → S7F4 ACKC7 0 = 수락, 1 = 실행 중이라 불가, 2 = 길이 오류", """S7F3 W <L <A "PP003"> <A "STEP1 TEMP=40 TIME=30">>"""),
-        Both("Process Program Request", "PP 요청. → S7F6 <L PPID PPBODY>, 없으면 빈 <L>", """S7F5 W <A "PP001">"""),
+        Both("Process Program Send", "PP 저장 <L PPID PPBODY>. PPBODY는 B(레시피 파일 그대로, 가장 흔함)·A·I/U 배열이고(SEMI E5), 그 밖의 형식은 S7F0으로 거절한다. → S7F4 ACKC7 0 = 수락, 1 = 실행 중이라 불가, 2 = 길이 오류", """S7F3 W <L <A "PP003"> <B 0x10 0x20 0x30 0x40>>"""),
+        Both("Process Program Request", "PP 요청. → S7F6 <L PPID PPBODY>(저장한 형식 그대로), 없으면 빈 <L>", """S7F5 W <A "PP001">"""),
         Host("Delete Process Program Send", "PP 삭제. 목록이 비면 전부. → S7F18 ACKC7 0 = 삭제, 4 = 없는 PPID", """S7F17 W <L <A "PP003">>"""),
         Host("Current EPPD Request", "장비에 있는 PP 목록. → S7F20 <L PPID...>", "S7F19 W"),
         Host("Formatted Process Program Send", "형식 PP 저장 <L PPID MDLN SOFTREV <L <L CCODE <L PPARM...>>...>>. → S7F24 ACKC7", """S7F23 W <L <A "FPP001"> <A "SIMULATOR"> <A "1.0"> <L <L <U2 1> <L <A "TEMP"> <F4 25>>> <L <U2 2> <L <U4 60>>>>>"""),

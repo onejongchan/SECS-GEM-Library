@@ -250,7 +250,7 @@ public sealed class VirtualEquipment : IDisposable
                 string ppid = body[0].GetString(); // PPGNT 0 = 보내도 됨, 1 = 이미 있음, 3 = 잘못된 PPID
                 return Item.B(ppid.Length == 0 ? (byte)3 : _programs.ContainsKey(ppid) ? (byte)1 : (byte)0);
             }
-            case (7, 3): return StoreProgram(body[0].GetString(), body[1]);
+            case (7, 3): return StoreProgram(body[0].GetString(), ProgramBody(body[1]));
             case (7, 5):
             {
                 string ppid = body.GetString();
@@ -508,6 +508,13 @@ public sealed class VirtualEquipment : IDisposable
     private Item AlarmEntry(uint alid) => Array.Find(AlarmDefs, a => a.Id == alid) is { } alarm
         ? Item.L(Item.B((byte)(_alarmsSet.Contains(alid) ? 0x80 | alarm.Category : alarm.Category)), Item.U4(alid), Item.A(alarm.Name))
         : Item.L(Item.B(), Item.U4(alid), Item.A(""));
+
+    // PPBODY (SEMI E5): B, A, 정수 배열(I1~I8, U1~U8). 그 밖(L, BOOLEAN, J, F4, F8)은 본문 형식 오류라 S7F0. 가상 호스트도 쓴다.
+    internal static Item ProgramBody(Item body) =>
+        body.Format is SecsFormat.B or SecsFormat.A or SecsFormat.I1 or SecsFormat.I2 or SecsFormat.I4 or SecsFormat.I8
+            or SecsFormat.U1 or SecsFormat.U2 or SecsFormat.U4 or SecsFormat.U8
+            ? body
+            : throw new FormatException($"PPBODY must be B, A, I or U, not {body.Format}");
 
     // S7F4 ACKC7 0 = 수락, 1 = 실행 중인 PP라 바꿀 수 없음
     private Item StoreProgram(string ppid, Item program)

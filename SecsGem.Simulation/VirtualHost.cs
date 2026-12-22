@@ -33,7 +33,7 @@ public sealed class VirtualHost
             case (2, 17): return Item.A(DateTime.Now.ToString("yyyyMMddHHmmssff", CultureInfo.InvariantCulture));
             case (5, 1) or (6, 1) or (6, 11) or (7, 1): return Item.B(0); // ACKC5·ACKC6·PPGNT 0
             case (7, 3):
-                _programs[body[0].GetString()] = body[1];
+                _programs[body[0].GetString()] = VirtualEquipment.ProgramBody(body[1]);
                 return Item.B(0); // ACKC7 0
             case (7, 5):
                 string ppid = body.GetString();
