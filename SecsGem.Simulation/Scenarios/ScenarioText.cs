@@ -65,10 +65,10 @@ public static class ScenarioText
         _ => Join(item.GetValues<decimal>()), // B, I1~I8, U1~U8: decimal은 모든 정수를 정확히 담는다
     };
 
-    /// <summary>로그 한 줄 요약: 값이 있는 항목을 " · "로 잇는다.</summary>
+    /// <summary>로그 한 줄 요약: 값이 있는 항목을 ", "로 잇는다.</summary>
     public static string Summary(SecsMessage message)
     {
-        var text = string.Join(" · ", Walk(message.Item).Where(x => x.Item.Format != SecsFormat.L).Select(x => ValueText(x.Item)).Where(value => value.Length > 0));
+        var text = string.Join(", ", Walk(message.Item).Where(x => x.Item.Format != SecsFormat.L).Select(x => ValueText(x.Item)).Where(value => value.Length > 0));
         return text.Length > 80 ? text[..79] + "…" : text;
     }
 

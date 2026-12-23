@@ -41,7 +41,7 @@ public static class ScenarioCheck
                     }
                     else if (ScenarioText.IsPath(name))
                     {
-                        if (!hasMessage) Add($"{{{name}}}: 이 단계에는 받은 메시지가 없습니다 — 다른 단계의 항목은 {{단계:{name}}}로 씁니다");
+                        if (!hasMessage) Add($"{{{name}}}: 이 단계에는 받은 메시지가 없습니다. 다른 단계의 항목은 {{단계:{name}}}로 씁니다");
                     }
                     else if (!variables.Contains(name)) Add($"{{{name}}} 변수가 없습니다 (시나리오 변수나 변수 설정 단계에 넣으세요)");
                 }
@@ -69,7 +69,7 @@ public static class ScenarioCheck
                 case StepKind.Wait:
                     if (!ScenarioText.TryParseName(step.Expect, out byte s, out byte f)) Add("기다릴 메시지를 S6F11처럼 쓰세요");
                     else if (f % 2 == 0 && !steps.Any(o => o.Kind == StepKind.Send && findMessage(o.Message) is { Wait: true } p && p.Stream == s && p.Function + 1 == f))
-                        Add($"S{s}F{f}은(는) 회신입니다 — S{s}F{f - 1} W를 보내는 단계가 필요합니다");
+                        Add($"S{s}F{f}은(는) 회신입니다. S{s}F{f - 1} W를 보내는 단계가 필요합니다");
                     if (step.Timeout < 0) Add("시간 제한은 0(무제한) 이상이어야 합니다");
                     CheckNames(texts, hasMessage: true);
                     break;
@@ -86,7 +86,7 @@ public static class ScenarioCheck
                     break;
             }
         }
-        if (!steps.Any(step => step.Kind == StepKind.End)) problems.Add("종료 단계가 없습니다 — 마지막 단계가 끝나면 PASS로 끝납니다");
+        if (!steps.Any(step => step.Kind == StepKind.End)) problems.Add("종료 단계가 없습니다. 마지막 단계가 끝나면 PASS로 끝납니다");
         return problems;
     }
 

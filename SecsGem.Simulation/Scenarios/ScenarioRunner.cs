@@ -88,7 +88,7 @@ public sealed class ScenarioRunner
             if (_active)
             {
                 bool hold = message.ReplyExpected && _repliedByScenario.Contains((message.Stream, message.Function)) && IsWaitedFor(message);
-                entry.Result = hold ? "수신 — 시나리오가 회신" : message.ReplyExpected ? "수신 — 자동 회신" : "수신";
+                entry.Result = hold ? "수신 (시나리오가 회신)" : message.ReplyExpected ? "수신 (자동 회신)" : "수신";
                 inbound = new Inbound(e, entry) { Held = hold, Replied = message.ReplyExpected && !hold };
                 _inbox.Add(inbound);
                 Record.Log.Add(entry);
@@ -132,7 +132,7 @@ public sealed class ScenarioRunner
             string? lastElse = null;
             while (true)
             {
-                if (++executed > MaxSteps) throw new ScenarioException($"단계를 {MaxSteps}번 넘게 실행했습니다 — 끝나지 않는 반복인지 확인하세요");
+                if (++executed > MaxSteps) throw new ScenarioException($"단계를 {MaxSteps}번 넘게 실행했습니다. 끝나지 않는 반복인지 확인하세요");
                 await PauseIfNeededAsync(step, stop.Token).ConfigureAwait(false);
                 var result = Begin(step);
                 bool ok;
@@ -189,14 +189,14 @@ public sealed class ScenarioRunner
             case StepKind.Delay: return DelayAsync(step, result, ct);
             case StepKind.If:
                 bool ok = Judge(step, result, null);
-                result.Detail = ok ? "참" : "거짓 — " + Why(result);
+                result.Detail = ok ? "참" : "거짓, " + Why(result);
                 return Task.FromResult(ok);
             case StepKind.SetVariable:
                 Assign(step, result, null);
                 result.Detail = string.Join(", ", result.Values);
                 return Task.FromResult(true);
             default:
-                result.Detail = (step.Result == EndResult.Pass ? "PASS" : "FAIL") + (step.Title.Length > 0 ? $" — {step.Title}" : "");
+                result.Detail = (step.Result == EndResult.Pass ? "PASS" : "FAIL") + (step.Title.Length > 0 ? $", {step.Title}" : "");
                 return Task.FromResult(true);
         }
     }
@@ -231,7 +231,7 @@ public sealed class ScenarioRunner
 
         if (_connection.State != HsmsState.Selected)
         {
-            result.Detail = $"연결 안 됨 ({_connection.State}) — {message.Name}을(를) 보내지 못했습니다";
+            result.Detail = $"연결이 안 되어 {message.Name}을(를) 보내지 못했습니다 ({_connection.State})";
             return false;
         }
         var sending = _connection.SendAsync(message); // W면 회신(T3)까지 이어지는 작업 — 회신은 기다리는 단계가 가져간다
@@ -251,7 +251,7 @@ public sealed class ScenarioRunner
         outbound.Reply = ObserveReplyAsync(outbound, sending);
         _ = outbound.Reply.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); // 기다리는 단계가 없어도 예외를 관찰한다
         lock (_gate) _sent.Add(outbound);
-        result.Detail = $"송신 — S{message.Stream}F{message.Function + 1} 회신을 기다림";
+        result.Detail = $"송신, S{message.Stream}F{message.Function + 1} 회신을 기다림";
         return true;
     }
 
@@ -289,7 +289,7 @@ public sealed class ScenarioRunner
             }
             catch (TimeoutException)
             {
-                result.Detail = $"T3 초과 — {name} 회신 없음";
+                result.Detail = $"T3 초과, {name} 회신 없음";
                 return false;
             }
             catch (SecsException ex)
@@ -301,7 +301,7 @@ public sealed class ScenarioRunner
             if (message.Function == 0)
             {
                 result.Message = message.ToString();
-                result.Detail = $"{message.Name} — 상대가 트랜잭션을 중단(거절)했습니다";
+                result.Detail = $"{message.Name}: 상대가 트랜잭션을 중단(거절)했습니다";
                 return false;
             }
         }
@@ -314,18 +314,18 @@ public sealed class ScenarioRunner
                 return false;
             }
             message = inbound.Args.Message;
-            Relabel(inbound.Entry, step.Id, inbound.Held ? "수신 — 시나리오가 회신" : inbound.Entry.Result);
+            Relabel(inbound.Entry, step.Id, inbound.Held ? "수신 (시나리오가 회신)" : inbound.Entry.Result);
         }
         result.Message = message.ToString();
         lock (_gate) _stepMessages[step.Id] = message;
         if (!Judge(step, result, message))
         {
-            result.Detail = $"{message.Name} 확인 실패 — {Why(result)}";
+            result.Detail = $"{message.Name} 확인 실패, {Why(result)}";
             return false;
         }
         Assign(step, result, message);
         result.Detail = $"{message.Name} {(function % 2 == 0 ? "회신" : "수신")}"
-            + (result.Judgements.Count > 0 ? " — " + string.Join(", ", result.Judgements.Select(j => $"{j.Left} = {j.Actual}")) : "");
+            + (result.Judgements.Count > 0 ? ", " + string.Join(", ", result.Judgements.Select(j => $"{j.Left} = {j.Actual}")) : "");
         return true;
     }
 
@@ -503,7 +503,7 @@ public sealed class ScenarioRunner
             Record.ProblemStep = outcome == RunOutcome.Failed ? problemStep : null;
             Record.Summary = summary ?? (problemStep != null && Record.Last(problemStep) is { } problem
                 ? $"{problemStep} {Label(problemStep)}: {problem.Detail}"
-                : outcome == RunOutcome.Passed ? $"PASS — {Record.Steps.Count}단계 실행" : "FAIL");
+                : outcome == RunOutcome.Passed ? $"PASS, {Record.Steps.Count}단계 실행" : "FAIL");
         }
     }
 
@@ -531,7 +531,7 @@ public sealed class ScenarioRunner
         }
         foreach (var inbound in leftovers)
         {
-            Relabel(inbound.Entry, inbound.Entry.StepId, "수신 — 시나리오 끝, 자동 회신");
+            Relabel(inbound.Entry, inbound.Entry.StepId, "수신 (시나리오가 끝나 자동 회신)");
             await DefaultReplyAsync(inbound.Args).ConfigureAwait(false);
         }
         lock (_gate)

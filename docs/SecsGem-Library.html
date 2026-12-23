@@ -164,15 +164,15 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <tr class="group"><td colspan="3">SecsGem/ — 라이브러리</td></tr>
 <tr><td>SecsFormat.cs</td><td class="r">22</td><td>포맷 코드 enum (형식 바이트의 상위 6비트)</td></tr>
 <tr><td>Item.cs</td><td class="r">298</td><td>아이템: 생성 함수, 값 읽기, 바이너리 인코딩·디코딩, SML 쓰기, JIS-8·C2 변환</td></tr>
-<tr><td>SmlReader.cs</td><td class="r">201</td><td>SML 읽기 (<code>Item.Parse</code>, <code>SecsMessage.Parse</code>), 오류에 줄·칸 번호</td></tr>
+<tr><td>SmlReader.cs</td><td class="r">202</td><td>SML 읽기 (<code>Item.Parse</code>, <code>SecsMessage.Parse</code>), 오류에 줄·칸 번호</td></tr>
 <tr><td>SecsMessage.cs</td><td class="r">44</td><td>메시지: Stream, Function, W-bit, 본문 아이템</td></tr>
 <tr><td>HsmsOptions.cs</td><td class="r">66</td><td><code>HsmsMode</code>, <code>HsmsState</code>, 연결 설정 (타이머 기본값 = E37 권장값)</td></tr>
 <tr><td>HsmsConnection.cs</td><td class="r">499</td><td>HSMS-SS 연결: 접속·Select·Linktest·Separate·Reject, 송수신, 타이머, S9 자동 보고, 로그</td></tr>
 <tr><td>PrimaryMessageEventArgs.cs</td><td class="r">30</td><td>받은 1차 메시지, 받은 헤더 10바이트, 회신 함수</td></tr>
 <tr><td>SecsException.cs</td><td class="r">7</td><td>통신·바이너리 오류</td></tr>
 <tr class="group"><td colspan="3">SecsGem.Simulation/ — 시험용 GEM</td></tr>
-<tr><td>MessageCatalog.cs</td><td class="r">133</td><td>표준 1차 메시지 46개: 보내는 쪽, 표준 이름, 설명(본문 구조·회신 코드), 예제 SML</td></tr>
-<tr><td>VirtualEquipment.cs</td><td class="r">829</td><td>가상 장비: SV·DV·EC, 이벤트·알람, 리포트, 트레이스, 원격 명령, PP, S14 오브젝트</td></tr>
+<tr><td>MessageCatalog.cs</td><td class="r">135</td><td>표준 1차 메시지 46개: 보내는 쪽, 표준 이름, 설명(본문 구조·회신 코드), 예제 SML</td></tr>
+<tr><td>VirtualEquipment.cs</td><td class="r">836</td><td>가상 장비: SV·DV·EC, 이벤트·알람, 리포트, 트레이스, 원격 명령, PP, S14 오브젝트</td></tr>
 <tr><td>VirtualHost.cs</td><td class="r">47</td><td>가상 호스트: 장비가 보내는 표준 메시지에 회신</td></tr>
 <tr class="group"><td colspan="3">SecsGem.Simulation/Scenarios/ — 시나리오 엔진 (4.4)</td></tr>
 <tr><td>Scenario.cs</td><td class="r">148</td><td>시나리오·단계·조건·변수 모델 (단계 종류 6개, 다음·실패 경로, 중단점)</td></tr>
@@ -461,10 +461,9 @@ S1F3 W
 <tr><td>S1F1</td><td>S1F2 빈 <code>&lt;L&gt;</code></td></tr>
 <tr><td>S1F13</td><td>S1F14 <code>&lt;L &lt;B 0&gt; &lt;L&gt;&gt;</code> (COMMACK 0)</td></tr>
 <tr><td>S2F17</td><td>S2F18 지금 시각 <code>yyyyMMddHHmmsscc</code></td></tr>
-<tr><td>S5F1, S6F1, S6F11, S7F1</td><td>ACKC5 · ACKC6 · ACKC6 · PPGNT 0</td></tr>
+<tr><td>S5F1, S6F1, S6F11, S7F1, S10F1</td><td>ACKC5, ACKC6, ACKC6, PPGNT, ACKC10 모두 0</td></tr>
 <tr><td>S7F3</td><td>PP를 메모리에 저장하고 ACKC7 0. PPBODY가 B·A·정수 배열이 아니면 S7F0</td></tr>
 <tr><td>S7F5</td><td>저장한 PP <code>&lt;L PPID PPBODY&gt;</code>, 없으면 빈 <code>&lt;L&gt;</code></td></tr>
-<tr><td>S10F1</td><td>ACKC10 0</td></tr>
 </tbody>
 </table>
 
@@ -490,7 +489,7 @@ S1F3 W
 </table>
 <ul>
 <li><b>회신 짝짓기</b>: 시나리오에 짝수 Function 송신 단계가 있으면(예: S6F12) 그 1차 메시지(S6F11 W)는 기다리는 수신 단계의 조건에 맞을 때 시나리오가 회신하려고 잡아 둔다. 그 밖의 1차 메시지는 기본 회신(Host 역할은 표준 회신, Equipment 역할은 가상 장비)이 바로 답한다. 시나리오가 끝날 때 회신하지 못한 것도 기본 회신으로 답해 상대가 T3까지 기다리지 않게 한다.</li>
-<li><b>문제 단계</b>: FAIL로 끝나면 마지막으로 실패·거짓 경로를 탄 단계다. 요약은 <code>05 Kerf 폭이 범위 안인가? (mm): 거짓 — {KerfWidth} 0.053 &lt;= 0.050 (상한보다 0.003 높음)</code>처럼 단계, 실제값, 기준값, 차이를 적는다.</li>
+<li><b>문제 단계</b>: FAIL로 끝나면 마지막으로 실패·거짓 경로를 탄 단계다. 요약은 <code>05 Kerf 폭이 범위 안인가? (mm): 거짓, {KerfWidth} 0.053 &lt;= 0.050 (상한보다 0.003 높음)</code>처럼 단계, 실제값, 기준값, 차이를 적는다.</li>
 <li><b>실행 제어</b>: 한 단계(<code>StepMode</code>)와 중단점은 단계 앞에서 멈추고 <code>Resume</code>으로 잇는다. <code>Stop</code>은 기다리던 단계에서 끝낸다(결과 "중지"). 같은 단계를 10000번 넘게 돌면 끝나지 않는 반복으로 보고 멈춘다.</li>
 <li><b>실행 기록</b>(<code>RunRecord</code>): 시나리오 이름·버전·역할, 입력값과 끝 변수값, 단계별 결과와 판정, 통신 로그(SML 포함), 실행한 시나리오와 메시지 설정의 사본. 나중에 시나리오를 고쳐도 그때 것으로 다시 볼 수 있다.</li>
 <li><b>실행 전 검사</b>(<code>ScenarioCheck</code>): 끊긴 경로, 첫 단계에서 닿지 않는 단계, 없는 메시지 설정·변수·단계, 보낸 적 없는 회신 기다리기, 조건 없는 IF, 종료 단계 없음, 역할과 맞지 않는 보내는 쪽을 "단계: 문제" 줄로 돌려준다.</li>
@@ -529,7 +528,7 @@ S1F3 W
 <tbody>
 <tr><td>역할</td><td>호스트(Active). 환경 설정에서 Equipment로 바꾸면 Passive로 기다리는 모의 장비</td><td>설비. <code>HsmsOptions { Mode = Passive, IsEquipment = true }</code></td></tr>
 <tr><td>연결</td><td>DI 싱글턴 <code>HsmsConnection</code>. 연결 때 환경 설정의 역할·모드·IP·Port·Device ID·T3를 <code>Options</code>에 넣고 <code>Start</code>. Host 역할은 Selected가 되면 S1F13을 보낸다</td><td>Start 때 Port·Device ID를 넣고 <code>Start</code>(포트가 사용 중이면 "Port 열기 실패" 로그). Selected가 되면 <code>GemEquipment</code>가 S1F13으로 통신을 확립한다</td></tr>
-<tr><td>보내기</td><td>시나리오의 송신 단계(저장한 메시지 설정에 변수를 채워). 수동 송신 화면은 SML 편집기 → <code>Item.Parse</code> → <code>SendAsync</code>이고, Templates 목록은 표준 메시지 목록에서 호스트가 보내는 41개를 스트림별로 묶어 보여 주고 SxFy·이름·설명으로 찾는다. 고르면 S·F·W·본문이 채워진다(S1F3, S2F13, S2F33, S2F35, S2F37, S2F41은 예전 Host 템플릿 본문 그대로). SVID/ECVID 탭은 S1F3·S2F13을 U4 ID로 보내고 값을 포맷별로 보여 준다(C2는 글자로)</td><td><code>GemEquipment</code>가 제어·공정 상태, SV·EC(gem.json), 이벤트 S6F11, 알람 S5F1, 터미널 S10F1을 <code>Item</code>으로 만든다</td></tr>
+<tr><td>보내기</td><td>시나리오의 송신 단계(저장한 메시지 설정에 변수를 채워). 수동 송신 화면은 SML 편집기 → <code>Item.Parse</code> → <code>SendAsync</code>이고, 왼쪽 표준 메시지 목록은 호스트가 보내는 41개를 스트림별로 묶어 보여 주고 SxFy·이름·설명으로 찾는다. 고르면 S·F·W·본문이 채워진다(S1F3, S2F13, S2F33, S2F35, S2F37, S2F41은 예전 Host 템플릿 본문 그대로). SVID/ECVID 탭은 S1F3·S2F13을 U4 ID로 보내고 값을 포맷별로 보여 준다(C2는 글자로)</td><td><code>GemEquipment</code>가 제어·공정 상태, SV·EC(gem.json), 이벤트 S6F11, 알람 S5F1, 터미널 S10F1을 <code>Item</code>으로 만든다</td></tr>
 <tr><td>받은 1차 메시지</td><td>시나리오가 실행 중이면 시나리오로(4.4 회신 짝짓기). 그 밖에 Host 역할의 자동 회신: S1F1, S1F13, S2F17, S2F25, S5F1·F9·F11·F15, S6F1·F3·F5·F9·F11·F13, S7F1·F3·F5·F27, S10F1. 그 밖은 SxF0. Equipment 역할은 가상 장비(4.2)가 회신</td><td>S1F1·F3·F11·F13·F15·F17, S2F13·F15·F17·F29·F31·F33·F35·F37·F41, S5F3·F5·F7, S10F3·F5에 GEM 규칙대로 회신. 모르는 Stream은 S9F3, 모르는 Function은 S9F5, 본문 형식 오류는 S9F7</td></tr>
 <tr><td>로그</td><td colspan="2">log4net. 루트 로거에 붙인 <code>UiLogAppender</code>가 파일과 같은 줄을 화면 로그에 보여 준다. <code>SecsGem</code> 로거를 DEBUG로 두어 라이브러리의 SEND/RECV SML도 남는다. 파일: Host <code>logs\yyyy-MM-dd.log</code>, Client <code>Logs\SECS_yyyyMMdd.log</code></td></tr>
 </tbody>
@@ -538,15 +537,15 @@ S1F3 W
 <table>
 <thead><tr><th style="width:14%">화면</th><th>하는 일</th></tr></thead>
 <tbody>
-<tr><td>시나리오</td><td><b>흐름 편집</b>: 흐름도(성공·참은 아래, 실패·거짓은 오른쪽), 단계 추가(메시지 송신, 수신 대기, IF 조건, 지연, 변수 설정, 종료), 단계 설정(메시지 설정, 조건 AND/OR, 변수에 저장, 경로, 중단점), 받은 메시지 항목 경로 힌트, IF를 이전 실행값으로 확인, 검사, 저장(버전 +1). <b>실행 화면</b>: ▶ 실행 · 한 단계 · 계속 · 중지, 진행에 따른 단계 색, 문제 단계(빨강), 고른 단계의 판정 근거와 범위 막대("상한보다 0.003 높습니다"), 받은 메시지 원문, 아래 탭 통신 로그 · 판정 이력 · 변수 값</td></tr>
-<tr><td>메시지</td><td>메시지 설정(S2F41, S6F11 등) 만들기·고치기: 표준 메시지에서 새로, 항목 표(경로 · 이름 · 형식 · 값 · 단위 · 고정값/변수), SML로 본문 바꾸기, 설정 모양과 이번 실행에 쓸 값 미리보기, 이 설정을 쓰는 시나리오, 지금 보내기. 이름을 바꾸면 쓰는 시나리오도 따라간다</td></tr>
-<tr><td>실행 이력</td><td>실행 목록(시나리오로 거르기), 두 실행 비교(결과 · 단계 경로 · 변수 · 입력값의 차이, 숫자는 +/- 값), 실행 화면에서 보기, 문제 단계로 이동, 입력값 불러오기, CSV 내보내기</td></tr>
+<tr><td>시나리오</td><td><b>흐름 편집</b>: 흐름도(성공·참은 아래, 실패·거짓은 오른쪽), 단계 추가(메시지 송신, 수신 대기, IF 조건, 지연, 변수 설정, 종료), 단계 설정(메시지 설정, 조건 AND/OR, 변수에 저장, 경로, 중단점), 받은 메시지의 항목과 경로 표, IF를 이전 실행값으로 확인, 검사, 저장(버전 +1). <b>실행 화면</b>: 실행, 한 단계, 계속, 중지. 진행에 따른 단계 색, 문제 단계(빨강), 고른 단계의 판정 근거와 범위 막대("상한보다 0.003 높음"), 주고받은 메시지 본문, 아래 탭 통신 로그, 판정, 변수</td></tr>
+<tr><td>메시지</td><td>메시지 설정(S2F41, S6F11 등) 만들기·고치기: 표준 메시지에서 새로, 항목 표(경로, 이름, 형식, 값, 단위, 고정값/변수), 오른쪽 탭 보낼 메시지(변수를 채운 모습), 설정 원본, SML 가져오기(본문 바꾸기), 이 설정을 쓰는 시나리오, 지금 보내기. 이름을 바꾸면 쓰는 시나리오도 따라간다</td></tr>
+<tr><td>실행 이력</td><td>실행 목록(시나리오로 거르기), 두 실행 비교(결과 · 단계 경로 · 변수 · 입력값의 차이, 숫자는 +/- 값), 실행 화면에서 보기, 문제 단계로 이동, 입력값 불러오기, CSV로 내보내기</td></tr>
 <tr><td>수동 송신 · SVID/ECVID</td><td>예전 SECS Message · SVID/ECVID 탭. 수동 송신한 메시지는 [메시지 설정으로 저장]으로 시나리오에서 다시 쓴다</td></tr>
-<tr><td>환경 설정</td><td>역할, HSMS 모드 · IP · Port · Device ID · T3, 프로젝트 폴더 열기, 예제 다시 넣기</td></tr>
+<tr><td>환경 설정</td><td>역할, HSMS 모드 · IP · Port · Device ID · T3, 프로젝트 폴더 열기, 없어진 예제 다시 넣기</td></tr>
 </tbody>
 </table>
 <p>MVVM(CommunityToolkit.Mvvm) + DI(Microsoft.Extensions.DependencyInjection): 서비스 <code>ProjectStore</code>(JSON 저장), <code>SecsSession</code>(연결과 역할, 받은 메시지를 실행 중인 시나리오나 기본 회신으로), <code>Navigator</code>, <code>IDialogs</code>와 화면마다 뷰모델 하나를 싱글턴으로 등록한다. 프로젝트 폴더(기본 <code>문서\SECS-GEM_Host</code>, <code>--data &lt;폴더&gt;</code>로 바꿈)에 <code>messages\</code>, <code>scenarios\</code>, <code>runs\RUN-###.json</code>, <code>settings.json</code>으로 저장하고, 지운 것은 <code>deleted\</code>로 옮긴다. 처음 열면 예제 메시지 설정 14개와 시나리오 5개(GEM 초기화, 공정 시작 확인, 레시피 전송, Kerf Check End와 그 장비 쪽 모의 응답)를 넣는다.</p>
-<p class="small">Host 두 개를 한 PC에서 Equipment 역할(모의 장비)과 Host 역할로 연결해 UI 자동화로 확인했다(24개): Kerf 0.053 → 검증 실패와 문제 단계 05·"상한보다 0.003 높습니다", 장비 쪽 단계를 저장한 "정상" 메시지 설정으로 바꿔 0.046 → 검증 통과, 실행 이력 비교 KerfWidth 0.053 → 0.046 (-0.007), IF를 이전 실행값으로 확인, 가상 장비를 상대로 GEM 초기화 · 공정 시작 확인 · 레시피 전송 통과, 한 단계 · 중지.</p>
+<p class="small">Host 두 개를 한 PC에서 Equipment 역할(모의 장비)과 Host 역할로 연결해 UI 자동화로 확인했다(42개). Kerf 0.053이면 FAIL, 문제 단계 05, "상한보다 0.003 높음". 장비 쪽 단계를 저장한 "정상" 메시지 설정으로 바꿔 0.046이면 PASS. 실행 이력 비교 KerfWidth 0.053 → 0.046 (-0.007), IF를 이전 실행값으로 확인, 가상 장비를 상대로 GEM 초기화, 공정 시작 확인, 레시피 전송 PASS, 한 단계와 중지, 단계 추가와 검사, 메시지 설정 만들기와 저장, 수동 송신 S1F3, SVID 조회, 환경 설정 저장, WPF 바인딩 오류 없음.</p>
 <p class="small">적용 후 두 프로그램을 한 PC에서 서로 연결해 통신 확립, ON-LINE 전환과 S6F11, S1F3·S2F13 조회, S2F41 원격 명령, S9F3·S9F7, 알람 S5F1, 터미널 S10F1, 끊고 다시 연결, 종료까지 확인했다.</p>
 
 <h2 id="s6">6. 회귀 검사 233개</h2>
@@ -892,14 +891,14 @@ S1F3 W
 <tr><td class="n">5</td><td class="name">host and virtual equipment connected and communicating</td><td>호스트(Active)와 가상 장비(Passive), T3 3초</td><td>통신 확립</td></tr>
 <tr><td class="n">6</td><td class="name">the process start scenario passes the check</td><td>공정 시작 시나리오(리포트 정의·연결, ProcessTime 1초, START, S6F11 310, IF 24~26)를 검사</td><td>문제 0개</td></tr>
 <tr><td class="n">7</td><td class="name">process start: setup, S2F41 -&gt; HCACK 4, S6F11 310 -&gt; Temp in 24..26 -&gt; PASS</td><td>실행</td><td>PASS, 변수 State = 2(EXECUTING), Temp 24~26</td></tr>
-<tr><td class="n">8</td><td class="name">log: S2F41 at 09, its reply at 10, S6F11 at 11 answered by the default reply</td><td>통신 로그</td><td>09단계 S2F41 W 송신, 10단계 S2F42 "회신 수신", 11단계 S6F11 W "수신 — 자동 회신"</td></tr>
+<tr><td class="n">8</td><td class="name">log: S2F41 at 09, its reply at 10, S6F11 at 11 answered by the default reply</td><td>통신 로그</td><td>09단계 S2F41 W 송신, 10단계 S2F42 "회신 수신", 11단계 S6F11 W "수신 (자동 회신)"</td></tr>
 <tr><td class="n">9</td><td class="name">record keeps the inputs, the messages it sent and the scenario it ran</td><td>실행 기록</td><td>입력값 LotId, 메시지 설정 5개, 시나리오 사본</td></tr>
 <tr><td class="n">10</td><td class="name">{LotId} filled in the sent S2F41</td><td>보낸 S2F41의 SML</td><td>"LOT_01"이 들어 있다</td></tr>
 <tr><td class="n">11</td><td class="name">setpoint 30 -&gt; IF false -&gt; FAIL, problem step 12 with the judgement</td><td>EC 202 = 30으로 바꾸고 다시 실행</td><td>FAIL, 문제 단계 12, 상한 판정 거짓 "상한보다 …", 요약이 "12 "로 시작</td></tr>
 <tr><td class="n">12</td><td class="name">event that never comes -&gt; timeout path -&gt; FAIL at 01</td><td>S6F11 CEID 331을 0.3초 기다림</td><td>실패 경로로 FAIL, 문제 단계 01, "0.3초 동안 … 수신 없음"</td></tr>
 <tr><td class="n">13</td><td class="name">unknown command -&gt; HCACK 1 fails the reply check at 02</td><td>S2F41 "FLY", S2F42 조건 <code>{1} == 0</code></td><td>FAIL, 문제 단계 02, 실제값 1</td></tr>
 <tr><td class="n">14</td><td class="name">loop: '= {Count} + 1' three times, {03:2} reads CEID from step 03</td><td>START → S6F11 310 → S6F12 → 변수 설정 <code>Count = {Count} + 1</code>, <code>Ceid = {03:2}</code> → IF <code>{Count} &gt;= 3</code>(거짓이면 다시 변수 설정)</td><td>PASS, 변수 설정 3번, Count 3, Ceid 310</td></tr>
-<tr><td class="n">15</td><td class="name">a scenario with an S6F12 step replies to the S6F11 itself (no default reply)</td><td>같은 실행의 로그</td><td>S6F11 W "수신 — 시나리오가 회신", 04단계 S6F12 "회신 송신"</td></tr>
+<tr><td class="n">15</td><td class="name">a scenario with an S6F12 step replies to the S6F11 itself (no default reply)</td><td>같은 실행의 로그</td><td>S6F11 W "수신 (시나리오가 회신)", 04단계 S6F12 "회신 송신"</td></tr>
 <tr><td class="n">16</td><td class="name">equipment mock sends Kerf 0.053 -&gt; host FAIL at 05, 상한보다 0.003 높음</td><td>장비 역할 시나리오(S2F41 START 기다림 → S2F42 → S6F11 Kerf {Kerf} → S6F12 기다림)와 호스트 시나리오(Kerf 0.040~0.050)를 함께 실행</td><td>장비 PASS, 호스트 FAIL, 문제 단계 05, 차이 "상한보다 0.003 높음"</td></tr>
 <tr><td class="n">17</td><td class="name">equipment mock sends Kerf 0.046 -&gt; host PASS</td><td>장비 입력값 Kerf 0.046</td><td>장비 PASS, 호스트 PASS</td></tr>
 <tr><td class="n">18</td><td class="name">breakpoint on 02 pauses before 02</td><td>02단계에 중단점</td><td>멈춤 알림이 02 하나, IsPaused</td></tr>

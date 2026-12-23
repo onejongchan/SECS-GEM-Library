@@ -525,7 +525,7 @@ internal sealed class Checks
               && decimal.Parse(run.Variables.First(v => v.Variable == "Temp").Value, System.Globalization.CultureInfo.InvariantCulture) is >= 24 and <= 26,
               $"process start: setup, S2F41 -> HCACK 4, S6F11 310 -> Temp in 24..26 -> PASS ({run.Summary})");
         Check(run.Log.Any(e => e.Sent && e.Message == "S2F41 W" && e.StepId == "09") && run.Log.Any(e => !e.Sent && e.Message == "S2F42" && e.StepId == "10" && e.Result == "회신 수신")
-              && run.Log.Any(e => e.Message == "S6F11 W" && e.StepId == "11" && e.Result == "수신 — 자동 회신"),
+              && run.Log.Any(e => e.Message == "S6F11 W" && e.StepId == "11" && e.Result == "수신 (자동 회신)"),
               "log: S2F41 at 09, its reply at 10, S6F11 at 11 answered by the default reply");
         Check(run.Inputs.Any(v => v.Variable == "LotId" && v.Value == "LOT_01") && run.Messages.Count == 5 && run.Snapshot?.Steps.Count == startCheck.Steps.Count,
               "record keeps the inputs, the messages it sent and the scenario it ran");
@@ -562,7 +562,7 @@ internal sealed class Checks
         }, Find);
         Check(run.Outcome == RunOutcome.Passed && run.Steps.Count(s => s.StepId == "05") == 3 && run.Variables.Any(v => v.Variable == "Count" && v.Value == "3")
               && run.Variables.Any(v => v.Variable == "Ceid" && v.Value == "310"), "loop: '= {Count} + 1' three times, {03:2} reads CEID from step 03");
-        Check(run.Log.Any(e => e.Message == "S6F11 W" && e.Result == "수신 — 시나리오가 회신") && run.Log.Any(e => e.Sent && e.Message == "S6F12" && e.StepId == "04" && e.Result == "회신 송신"),
+        Check(run.Log.Any(e => e.Message == "S6F11 W" && e.Result == "수신 (시나리오가 회신)") && run.Log.Any(e => e.Sent && e.Message == "S6F12" && e.StepId == "04" && e.Result == "회신 송신"),
               "a scenario with an S6F12 step replies to the S6F11 itself (no default reply)");
         await pair.RunHost(abort, Find);
 

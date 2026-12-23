@@ -40,7 +40,7 @@ public sealed class RunRecord
 
     public RunOutcome Outcome { get; set; }
 
-    /// <summary>한 줄 결과 (예: 05 Kerf 폭 범위 확인: 거짓 — ...).</summary>
+    /// <summary>한 줄 결과 (예: 05 Kerf 폭 범위 확인: 거짓, ...).</summary>
     public string Summary { get; set; } = "";
 
     /// <summary>문제 단계: FAIL로 끝났을 때 마지막으로 실패·거짓 경로를 탄 단계.</summary>
@@ -128,7 +128,7 @@ public sealed class CommEntry
     /// <summary>값 요약.</summary>
     public string Data { get; set; } = "";
 
-    /// <summary>예: 송신, 회신 수신, 수신 — 자동 회신, T3 초과.</summary>
+    /// <summary>예: 송신, 회신 수신, 수신 (자동 회신), T3 초과.</summary>
     public string Result { get; set; } = "";
 
     public string Sml { get; set; } = "";
