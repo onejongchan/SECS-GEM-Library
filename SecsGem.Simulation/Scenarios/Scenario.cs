@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace SecsGem.Simulation.Scenarios;
 
 /// <summary>시나리오를 실행하는 쪽. Host는 보통 Active로 접속하고, Equipment는 Passive로 접속을 기다린다.</summary>
@@ -72,14 +74,35 @@ public sealed class Scenario
 
     public ScenarioStep? Find(string? id) => id == null ? null : Steps.Find(step => step.Id == id);
 
+    /// <summary>다른 버전의 시나리오에 있는 이 단계와 같은 단계 (사이에 단계를 넣어 번호가 밀려도 찾는다).</summary>
+    public ScenarioStep? Same(ScenarioStep step) => Steps.Find(s => s.Key == step.Key);
+
+    // start(없으면 첫 단계)부터 links가 주는 선을 따라가 닿는 단계들
+    internal HashSet<ScenarioStep> Reach(Func<ScenarioStep, IEnumerable<string?>> links, ScenarioStep? start = null)
+    {
+        var reached = new HashSet<ScenarioStep>();
+        var queue = new Queue<ScenarioStep>(start == null ? Steps.Take(1) : new[] { start });
+        while (queue.TryDequeue(out var step))
+            if (reached.Add(step))
+                foreach (var link in links(step))
+                    if (Find(link) is { } next) queue.Enqueue(next);
+        return reached;
+    }
+
     public Scenario Clone() => ScenarioJson.Clone(this);
 }
 
 /// <summary>흐름도의 단계 하나. 종류마다 쓰는 속성이 다르다 (나머지는 비워 둔다).</summary>
 public sealed class ScenarioStep
 {
-    /// <summary>단계 번호 (예: "05"). 시나리오 안에서 겹치지 않는다.</summary>
+    /// <summary>단계 번호 (예: "05"). 시나리오 안에서 겹치지 않는다. 단계를 넣거나 옮기면 흐름 순서대로 다시 매긴다 (<see cref="ScenarioEdit.Renumber"/>).</summary>
     public string Id { get; set; } = "";
+
+    /// <summary>번호가 바뀌어도 같은 단계임을 알아보는 이름. 비어 있으면 번호가 그 이름이다.</summary>
+    public string Origin { get; set; } = "";
+
+    [JsonIgnore]
+    public string Key => Origin.Length > 0 ? Origin : Id;
 
     public StepKind Kind { get; set; }
 

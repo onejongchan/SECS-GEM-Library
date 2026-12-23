@@ -26,6 +26,7 @@ public sealed class SelfTest
         new("SxFy catalog: every message gets its reply", c => c.Catalog()),
         new("GEM: virtual equipment behavior", c => c.GemBehavior()),
         new("Scenarios: flowchart runner, host and equipment", c => c.Scenarios()),
+        new("Scenarios: editing the flowchart", c => c.ScenarioEditing()),
     };
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1); // 회귀로 멈춘 섹션이 있어도 다음 섹션은 돈다
@@ -214,9 +215,13 @@ internal sealed class Checks
         Check(await TimesOut(host.SendAsync(new SecsMessage(1, 3, true, Item.L()))) && watch.ElapsedMilliseconds >= 900, "no reply -> TimeoutException after T3");
         Check(await TimesOut(equipment.SendAsync(new SecsMessage(5, 1, true, Item.L(Item.B(0x80), Item.U4(1), Item.A("ALARM"))))), "equipment T3 timeout");
         Check(await WaitUntil(() => hostInbox.Any(m => m.Name == "S9F9" && Hex(m.Item!.GetValues<byte>().AsSpan(2, 2)) == "8501")), "equipment reports its T3 timeout as S9F9 <SHEAD of S5F1 W>");
+        watch.Restart();
         var unknown = host.SendAsync(new SecsMessage(7, 99, true));
         Check(await WaitUntil(() => hostInbox.Any(m => m.Name == "S9F5" && m.Item!.GetValues<byte>()[3] == 99)), "handler answers unknown S7F99 with S9F5 <MHEAD>");
-        await TimesOut(unknown);
+        SecsException? refused = null;
+        try { await unknown; }
+        catch (SecsException ex) { refused = ex; }
+        Check(refused?.ErrorReport?.Name == "S9F5" && watch.ElapsedMilliseconds < 900, "S9F5 ends the S7F99 transaction at once, no T3 wait");
         using (var extra = await Connect(port))
             Check(await IsClosed(extra), "a second connection is dropped (HSMS-SS: one at a time)");
         Check(host.State == HsmsState.Selected, "linktest every 200 ms kept the link");
@@ -299,6 +304,15 @@ internal sealed class Checks
                 Check(true, "reconnects after T5");
                 await eq.SendAsync(Response(await ReadFrame(eq), 2));
                 await WaitUntil(() => host.State == HsmsState.Selected);
+                var asking = host.SendAsync(new SecsMessage(1, 1, true));
+                byte[] asked;
+                do asked = await ReadFrame(eq); while (asked[9] == 5);
+                uint systemBytes = BinaryPrimitives.ReadUInt32BigEndian(asked.AsSpan(10));
+                byte[] Report(byte stream, byte function) => Enc(Item.B(Frame(1, stream, function, 0, systemBytes)[4..]));
+                await eq.SendAsync(Frame(1, 9, 9, 0, 901, Report(0x85, 1))); // 설비가 보낸 S5F1 W의 T3 초과
+                await eq.SendAsync(Frame(1, 9, 7, 0, 902, Report(6, 12)));   // 호스트의 회신 S6F12가 잘못됨
+                await eq.SendAsync(Frame(1, 1, 2, 0, systemBytes));
+                Check((await asking)?.Name == "S1F2", "S9F9, and S9F7 about a reply, do not end a host transaction with the same system bytes");
                 var stopping = host.StopAsync();
                 byte[] frame;
                 do frame = await ReadFrame(eq); while (frame[9] == 5); // 진행 중이던 Linktest.req는 건너뛴다
@@ -317,13 +331,16 @@ internal sealed class Checks
     {
         await using var gem = new Gem(this);
         Check(await WaitUntil(() => gem.Virtual.IsCommunicating), "equipment establishes communication by itself (S1F13 -> S1F14)");
+        var codes = new List<string>();
         foreach (var spec in MessageCatalog.All)
             foreach (bool fromEquipment in new[] { false, true }.Where(spec.IsSentBy))
             {
                 var reply = await (fromEquipment ? gem.Equipment : gem.Host).SendAsync(spec.Message);
                 Check(reply != null && reply.Stream == spec.Message.Stream && reply.Function == spec.Message.Function + 1,
                       $"{(fromEquipment ? "E->H" : "H->E")} {spec.Id,-9} -> {reply?.Name ?? "no reply"}");
+                if (reply != null && ReplyCode.Of(reply.Stream, reply.Function) != null) codes.Add(ReplyCode.Describe(reply));
             }
+        Check(codes.Count > 20 && codes.All(code => code.Length > 0), $"the acknowledge codes in those replies are read with their meaning ({codes.Count} replies)");
     }
 
     // 가상 장비의 GEM 동작을 호스트가 보낸 메시지와 받은 보고로 확인한다
@@ -468,6 +485,11 @@ internal sealed class Checks
               && ScenarioText.Find(report, "4") == null && ScenarioText.ValueText(ScenarioText.Find(Item.B(0), "1")!) == "0",
               "item paths: 3.1.2.3 -> F8 0.053, 2 -> CEID, 4 -> none, {1} of a B body -> 0");
 
+        string Code(string sml, string? path = null) => ReplyCode.Describe(SecsMessage.Parse(sml), path);
+        Check(Code("S2F42 <L <B 2> <L>>") == "HCACK 2 (지금은 할 수 없음)" && Code("S2F34 <B 4>", "0") == "DRACK 4 (없는 VID)" && Code("S2F34 <B 4>", "1") == "DRACK 4 (없는 VID)"
+              && Code("S6F12 <B 9>") == "ACKC6 9 (오류, 받지 않음)" && Code("S2F42 <L <B 2> <L>>", "2") == "" && Code("S1F4 <L <U4 2>>") == "",
+              "reply codes with their meaning: HCACK 2, DRACK 4 at {0} or {1}, nothing for other items and messages");
+
         var presets = new Dictionary<string, MessagePreset>();
         MessagePreset Preset(string name, string sml) => presets[name] = MessagePreset.From(name, SecsMessage.Parse(sml));
         MessagePreset? Find(string name) => presets.GetValueOrDefault(name);
@@ -480,7 +502,9 @@ internal sealed class Checks
         Preset("start", """S2F41 W <L <A "START"> <L <L <A "LOTID"> <A "{LotId}">>>>""");
         Preset("abort", """S2F41 W <L <A "ABORT"> <L>>""");
         Preset("fly", """S2F41 W <L <A "FLY"> <L>>""");
+        Preset("map", "S12F1 W <L>");
         Preset("ack6", "S6F12 <B 0>");
+        Preset("abort6", "S6F0");
         Preset("accept", "S2F42 <L <B 0> <L>>");
         Preset("kerf", """S6F11 W <L <U4 21> <U4 8> <L <L <U4 101> <L <U1 1> <A "Z1"> <F8 0>>>>>""").Body!.Items[2].Items[0].Items[1].Items[2].Value = "{Kerf}";
 
@@ -544,8 +568,21 @@ internal sealed class Checks
         run = await pair.RunHost(new Scenario { Steps = { Wait("01", "S6F11", "02", "03", Cond("{2}", CompareOp.Equal, "331")).With(s => s.Timeout = 0.3), End("02", EndResult.Pass), End("03", EndResult.Fail) } }, Find);
         Check(run.Outcome == RunOutcome.Failed && run.ProblemStep == "01" && run.Steps[0].Detail.StartsWith("0.3초 동안"), $"event that never comes -> timeout path -> FAIL at 01 ({run.Steps[0].Detail})");
 
-        run = await pair.RunHost(new Scenario { Steps = { Send("01", "fly", "02"), Wait("02", "S2F42", "03", "04", Cond("{1}", CompareOp.Equal, "0")), End("03", EndResult.Pass), End("04", EndResult.Fail) } }, Find);
-        Check(run.Outcome == RunOutcome.Failed && run.ProblemStep == "02" && run.Last("02")!.Judgements[0].Actual == "1", "unknown command -> HCACK 1 fails the reply check at 02");
+        run = await pair.RunHost(new Scenario
+        {
+            Steps =
+            {
+                Send("01", "fly", "02"), Wait("02", "S2F42", "03", "04", Cond("{1}", CompareOp.Equal, "0"), Cond("{1}", CompareOp.Equal, "4")).With(s => s.Any = true),
+                End("03", EndResult.Pass), End("04", EndResult.Fail),
+            },
+        }, Find);
+        Check(run.Outcome == RunOutcome.Failed && run.ProblemStep == "02" && run.Summary == "02 S2F42: S2F42 확인 실패, HCACK 1 (없는 명령), 기준값 0 또는 4"
+              && run.Last("02")!.Judgements[0] is { Actual: "1", Code: "HCACK 1 (없는 명령)", Note: "" } && run.Log.Any(e => e.Message == "S2F42" && e.Data.StartsWith("HCACK 1 (없는 명령)")),
+              $"unknown command fails at 02 with the meaning of HCACK 1 ({run.Summary})");
+
+        run = await pair.RunHost(new Scenario { Steps = { Send("01", "map", "02"), Wait("02", "S12F2", null, null) } }, Find);
+        Check(run.Outcome == RunOutcome.Failed && run.ProblemStep == "02" && run.Last("02") is { Detail: "장비가 S12F1을(를) 거절했습니다, S9F3 (모르는 Stream)", Seconds: < 1 },
+              $"equipment answers S9F3 -> the wait ends at once, no T3 wait ({run.Summary}, {run.Last("02")!.Seconds:0.000} s)");
 
         run = await pair.RunHost(new Scenario
         {
@@ -603,6 +640,10 @@ internal sealed class Checks
                   $"equipment mock sends Kerf {kerf} -> host {(pass ? "PASS" : "FAIL at 05, 상한보다 0.003 높음")} ({run.Summary})");
         }
 
+        var refusing = pair.RunHost(new Scenario { Steps = { Wait("01", "S6F11", "02", null).With(s => s.Timeout = 5), Send("02", "abort6", null) } }, Find);
+        run = await pair.RunEquipment(new Scenario { Role = ScenarioRole.Equipment, Steps = { Send("01", "kerf", "02"), Wait("02", "S6F12", null, null) } }, Find, new[] { Var("Kerf", "0.046") });
+        Check((await refusing).Outcome == RunOutcome.Passed && run.Summary.Contains("S6F0: 상대가 트랜잭션을 중단(거절)했습니다"), $"a scenario refuses the S6F11 with S6F0 instead of the default reply ({run.Summary})");
+
         var pausedAt = new List<string?>();
         var pausing = new ScenarioRunner(pair.Host, new Scenario
         {
@@ -635,9 +676,143 @@ internal sealed class Checks
               && problems.Contains("03: 판정 조건이 없습니다") && problems.Any(p => p.StartsWith("04: {Nope} 변수가 없습니다")) && problems.Any(p => p.StartsWith("종료 단계가 없습니다")),
               $"check finds {problems.Count} problems: missing message and step, unreachable, reply without send, empty IF, unknown variable, no end");
 
+        Check(ScenarioCheck.Problems(kerfCheck, Find).Count == 0 && ScenarioCheck.Problems(mock, Find).Count == 0, "a reply after its message passes the check");
+        problems = ScenarioCheck.Problems(new Scenario
+        {
+            Steps = { Wait("01", "S6F11", "02", "02", Cond("{2}", CompareOp.Equal, "")), Send("02", "ack6", "03"), Wait("03", "S6F0", "04", null), End("04", EndResult.Pass) },
+        }, Find);
+        Check(problems.SequenceEqual(new[]
+            {
+                "01: 조건 {2}의 기준값을 넣으세요", "02: S6F12은(는) 회신입니다. 앞에 S6F11을(를) 기다리는 단계가 필요합니다",
+                "03: S6F0은(는) 기다릴 수 없습니다. 기다리던 회신 대신 오면 그 단계의 실패 쪽으로 갑니다",
+            }), $"check finds a reply that can come before its message, an empty value and a wait for S6F0 ({problems.Count} problems)");
+
         var json = ScenarioJson.Serialize(kerfCheck);
         Check(ScenarioJson.Serialize(ScenarioJson.Deserialize<Scenario>(json)) == json && json.Contains("\"Kind\": \"Wait\"") && json.Contains("Kerf Check End")
               && !json.Contains("\"Breakpoint\""), "scenario JSON round trip: enum names, defaults left out");
+    }
+
+    // 흐름도 편집: 넣기·옮기기·지우기·붙여넣기가 선과 번호, {번호:경로}를 함께 고치는가. 모양은 "단계>다음/실패"를 번호 순서대로 쓴다
+    public Task ScenarioEditing()
+    {
+        static ScenarioStep Step(string title, StepKind kind = StepKind.Delay) => new() { Title = title, Kind = kind };
+        static string Name(ScenarioStep? step) => step == null ? "" : step.Title.Length > 0 ? step.Title : step.Result.ToString();
+        static string Shape(Scenario s) => string.Join(" ", s.Steps.Select(step => Name(step) + (step.Kind == StepKind.End ? "" : ">")
+            + Name(s.Find(step.Next)) + (step.Else == null ? "" : "/" + Name(s.Find(step.Else)))));
+        static Scenario Flow() => new()
+        {
+            Steps =
+            {
+                Send("01", "a", "02").With(s => s.Title = "a"), Wait("02", "S2F42", "03", "06").With(s => s.Title = "b"), Wait("03", "S6F11", "04", "06").With(s => s.Title = "c"),
+                If("04", "05", "07", Cond("{03:2}", CompareOp.Equal, "8")).With(s => s.Title = "d"),
+                End("05", EndResult.Pass).With(s => s.Title = "p"), End("06", EndResult.Fail).With(s => s.Title = "f"), End("07", EndResult.Fail).With(s => s.Title = "g"),
+            },
+        };
+        Scenario After(Action<Scenario, Func<string, ScenarioStep>> edit)
+        {
+            var scenario = Flow();
+            edit(scenario, title => scenario.Steps.Find(s => s.Title == title)!);
+            ScenarioEdit.Renumber(scenario, _ => null);
+            return scenario;
+        }
+
+        foreach (var (what, expected, edit) in new (string, string, Action<Scenario, Func<string, ScenarioStep>>)[]
+        {
+            ("no change", "a>b b>c/f c>d/f d>p/g p f g", (s, at) => { }),
+            ("add after b", "a>b b>x/f x>c c>d/f d>p/g p f g", (s, at) => ScenarioEdit.Add(s, Step("x"), at("b"))),
+            ("add with nothing selected goes before the PASS", "a>b b>c/f c>d/f d>x/g x>p p f g", (s, at) => ScenarioEdit.Add(s, Step("x"), null)),
+            ("add before the first step", "x>a a>b b>c/f c>d/f d>p/g p f g", (s, at) => ScenarioEdit.Insert(s, Step("x"), null, false)),
+            ("add on an empty failure side brings a FAIL end", "a>b/x b>c/f c>d/f d>p/g p x>Fail Fail f g", (s, at) => ScenarioEdit.Add(s, Step("x"), at("a"), isElse: true)),
+            ("add an IF on the failure side: when false it goes where the line went", "a>b b>c/x c>d/f d>p/g p x>/f f g", (s, at) => ScenarioEdit.Add(s, Step("x", StepKind.If), at("b"), isElse: true)),
+            ("add before a shared FAIL end takes every line to it", "a>b b>c/x c>d/x d>p/g p x>f f g", (s, at) => ScenarioEdit.Add(s, Step("x"), at("f"))),
+            ("delete the first step: its next one starts", "b>c/f c>d/f d>p/g p f g", (s, at) => ScenarioEdit.Remove(s, at("a"))),
+            ("delete an IF: the true side goes on", "a>b b>c/f c>p/f p f g", (s, at) => ScenarioEdit.Remove(s, at("d"))),
+            ("move the IF up front, its false side goes along", "a>d d>b/g b>c/f c>p/f p g f", (s, at) => ScenarioEdit.Move(s, at("d"), at("a"), false)),
+            ("move to the start", "c>a/f a>b b>d/f d>p/g p f g", (s, at) => ScenarioEdit.Move(s, at("c"), null, false)),
+            ("move the first step to a failure side", "b>c/a c>d/f d>p/g p a>f f g", (s, at) => ScenarioEdit.Move(s, at("a"), at("b"), true)),
+            ("one step up", "a>c c>b/f b>d/f d>p/g p f g", (s, at) => ScenarioEdit.MoveBy(s, at("c"), up: true)),
+            ("one step down, past the IF on its true side", "a>b b>d/f d>c/g c>p/f p f g", (s, at) => ScenarioEdit.MoveBy(s, at("c"), up: false)),
+            ("an end, the same place and its own branch are refused", "a>b/x b>c/f c>d/f d>p/g p x>Fail Fail f g", (s, at) =>
+            {
+                ScenarioEdit.Add(s, Step("x"), at("a"), isElse: true);
+                ScenarioEdit.Move(s, at("p"), at("a"), false);
+                ScenarioEdit.Move(s, at("b"), at("a"), false);
+                ScenarioEdit.Move(s, at("b"), at("b"), true);
+                ScenarioEdit.Move(s, at("a"), at("x"), false);
+                ScenarioEdit.MoveBy(s, at("a"), up: true);
+                ScenarioEdit.MoveBy(s, at("d"), up: false);
+            }),
+        })
+            Check(Shape(After(edit)) == expected, $"{what}: {Shape(After(edit))}");
+
+        var edited = After((s, at) => ScenarioEdit.Add(s, Step("x"), at("b")));
+        var d = edited.Steps.Find(s => s.Title == "d")!;
+        Check(edited.Steps.Select(s => s.Id).SequenceEqual(new[] { "01", "02", "03", "04", "05", "06", "07", "08" }) && d.Conditions[0].Left == "{04:2}"
+              && edited.Same(Flow().Find("03")!)?.Title == "c" && edited.Steps[2].Key != "03", "numbers follow the flow, {03:2} -> {04:2}, step 03 of an old run is found again as 04");
+
+        ScenarioStep? cut = null;
+        edited = After((s, at) => { cut = ScenarioEdit.Copy(s, at("c")); ScenarioEdit.Remove(s, at("c")); });
+        d = edited.Steps.Find(s => s.Title == "d")!;
+        var lost = ScenarioCheck.Problems(edited, _ => null);
+        string readsCut = d.Conditions[0].Left;
+        ScenarioEdit.Add(edited, ScenarioEdit.Paste(cut!, sameScenario: true), edited.Steps[0]);
+        ScenarioEdit.Renumber(edited, _ => null);
+        Check(readsCut == "{?03:2}" && lost.Any(p => p.Contains("가리키던 단계가 없어졌습니다")) && Shape(edited) == "a>c c>b/f b>d/f d>p/g p f g" && d.Conditions[0].Left == "{02:2}",
+              $"cut c, then paste it after a: {readsCut} -> {d.Conditions[0].Left}, its failure line is back");
+        ScenarioEdit.Add(edited, ScenarioEdit.Paste(cut!, sameScenario: true), edited.Steps[0]);
+        Check(edited.Steps.Select(s => s.Key).Distinct().Count() == edited.Steps.Count && d.Conditions[0].Left == "{02:2}", "paste the same step again: a new step, the condition still reads the first one");
+        var other = new Scenario();
+        ScenarioEdit.Add(other, ScenarioEdit.Paste(ScenarioEdit.Copy(Flow(), Flow().Find("04")!), sameScenario: false), null);
+        Check(other.Steps is [{ Id: "01", Next: null, Else: null } only] && only.Conditions[0].Left == "{?:2}", "paste into another scenario: no lines, {?:2} for the step it cannot know");
+
+        edited = After((s, at) =>
+        {
+            ScenarioEdit.Add(s, Step("x"), at("b"));
+            ScenarioEdit.Renumber(s, _ => null);
+            ScenarioEdit.Remove(s, at("x"));
+        });
+        Check(ScenarioJson.Serialize(edited) == ScenarioJson.Serialize(Flow()), "add a step and delete it again: the scenario is exactly as before");
+
+        edited = Flow();
+        ScenarioEdit.Add(edited, Step("x"), edited.Steps[0]);
+        ScenarioEdit.Renumber(edited, name => name == "a" ? MessagePreset.From(name, SecsMessage.Parse("S2F41 W <A \"{03:2}\">")) : null);
+        Check(edited.Steps[^1].Id == "08" && edited.Find("03")!.Title == "c", "a message that reads {03:2} keeps the numbers as they are");
+
+        // 아무렇게나 고쳐도: 선은 있는 단계로만 가고, 혼자 도는 선이 없고, 번호는 차례대로고, 넣거나 옮겨서 끊기는 단계가 없다
+        string? broken = null;
+        for (int seed = 0; seed < 400 && broken == null; seed++)
+        {
+            var random = new Random(seed);
+            var s = Flow();
+            var done = new List<string>();
+            for (int i = 0; i < 12 && broken == null; i++)
+            {
+                ScenarioStep Any() => s.Steps[random.Next(s.Steps.Count)];
+                HashSet<string> Unlinked() => ScenarioCheck.Problems(s, _ => null).Where(p => p.Contains("이어지지 않아")).Select(p => s.Find(p[..2])!.Key).ToHashSet();
+                var (step, target, before, was) = (Any(), Any(), Unlinked(), Shape(s));
+                var from = target.Kind == StepKind.End ? null : target;
+                bool isElse = random.Next(3) == 0, linked = from == null || !before.Contains(from.Key);
+                int action = random.Next(6);
+                switch (action)
+                {
+                    case 0: ScenarioEdit.Insert(s, Step($"n{i}", random.Next(2) == 0 ? StepKind.If : StepKind.Wait), from, from != null && isElse); break;
+                    case 1: ScenarioEdit.InsertBefore(s, Step($"n{i}", random.Next(2) == 0 ? StepKind.If : StepKind.Send), target); break;
+                    case 2: ScenarioEdit.Move(s, step, from, from != null && isElse); break;
+                    case 3: ScenarioEdit.MoveBy(s, step, isElse); break;
+                    case 4 when s.Steps.Count > 3: ScenarioEdit.Remove(s, step); break;
+                    case 5 when step != target && step.Kind != StepKind.End: if (isElse) step.Else = target.Id; else step.Next = target.Id; break; // 되돌아가는 선도 생긴다
+                }
+                ScenarioEdit.Renumber(s, _ => null);
+                done.Add($"{action} {step.Title} {(from == null ? "" : from.Title)}{(isElse ? "/" : "")}: {Shape(s)}");
+                if (!s.Steps.Select(o => o.Id).SequenceEqual(Enumerable.Range(1, s.Steps.Count).Select(n => $"{n:00}"))) broken = "numbers";
+                else if (s.Steps.Any(o => o.Next != null && s.Find(o.Next) == null || o.Else != null && s.Find(o.Else) == null)) broken = "a line to nowhere";
+                else if (s.Steps.Any(o => o.Next == o.Id || o.Else == o.Id)) broken = "a line to itself";
+                else if (action <= 3 && linked && Unlinked().Except(before).Where(key => !done[^1].StartsWith("1")).Any()) broken = "a step lost its line";
+                if (broken != null) broken = $"seed {seed}, {broken}: {was} -> {done[^1]}";
+            }
+        }
+        Check(broken == null, broken ?? "4800 random edits: every line goes to a step, numbers in order, no step cut off by adding or moving");
+        return Task.CompletedTask;
     }
 
     private static ScenarioStep Send(string id, string message, string? next, string? @else = null) =>
@@ -673,7 +848,8 @@ internal sealed class Checks
             };
             EquipmentReply = async e =>
             {
-                if (!await Virtual.HandleAsync(e) && e.Message.ReplyExpected) await e.ReplyAsync(new SecsMessage(e.Message.Stream, 0, false));
+                if (e.Message.Stream == 12) await Equipment.SendAsync(new SecsMessage(9, 3, false, Item.B(e.Header))); // 모르는 Stream은 S9F3으로 거절하는 장비
+                else if (!await Virtual.HandleAsync(e) && e.Message.ReplyExpected) await e.ReplyAsync(new SecsMessage(e.Message.Stream, 0, false));
             };
             checks.OnPrimary(Host, e => Route(e, _hostRun, HostReply));
             checks.OnPrimary(Equipment, e => Route(e, _equipmentRun, EquipmentReply));

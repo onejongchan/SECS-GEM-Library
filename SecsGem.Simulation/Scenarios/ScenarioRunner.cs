@@ -121,8 +121,11 @@ public sealed class ScenarioRunner
                 if (variable.Variable.Trim().Length > 0) _variables[variable.Variable.Trim()] = variable.Value;
             Record.Inputs = Variables();
             _messages = messages.GroupBy(preset => preset.Name).ToDictionary(group => group.Key, group => group.First());
-            _repliedByScenario = messages.Where(preset => preset.Function % 2 == 0 && preset.Function > 0)
-                .Select(preset => (preset.Stream, (byte)(preset.Function - 1))).ToHashSet();
+            // SxF0(중단)은 그 스트림에서 기다리는 메시지면 무엇에나 회신할 수 있다
+            var waited = _scenario.Steps.Where(step => step.Kind == StepKind.Wait)
+                .Select(step => ScenarioText.TryParseName(step.Expect, out byte stream, out byte function) ? (Stream: stream, Function: function) : default).Where(m => m.Function % 2 == 1).ToList();
+            _repliedByScenario = messages.Where(preset => preset.Function % 2 == 0)
+                .SelectMany(preset => preset.Function > 0 ? new[] { (preset.Stream, (byte)(preset.Function - 1)) } : waited.Where(m => m.Stream == preset.Stream)).ToHashSet();
             _active = true;
         }
         int executed = 0;
@@ -210,7 +213,7 @@ public sealed class ScenarioRunner
             result.Detail = step.Message.Length == 0 ? "보낼 메시지 설정을 고르지 않았습니다" : $"메시지 설정 '{step.Message}'이(가) 없습니다";
             return false;
         }
-        var message = preset.Build(name => Lookup(name, null));
+        var message = preset.Build(Values(null).Lookup);
         result.Message = message.ToString();
         lock (_gate) _stepMessages[step.Id] = message;
 
@@ -294,7 +297,7 @@ public sealed class ScenarioRunner
             }
             catch (SecsException ex)
             {
-                result.Detail = $"{name} 회신을 못 받았습니다: {ex.Message}";
+                result.Detail = NoReply(outbound.Message, ex);
                 return false;
             }
             Relabel(outbound.ReplyEntry, step.Id, message.Function == 0 ? "중단(F0) 회신" : "회신 수신");
@@ -317,6 +320,7 @@ public sealed class ScenarioRunner
             Relabel(inbound.Entry, step.Id, inbound.Held ? "수신 (시나리오가 회신)" : inbound.Entry.Result);
         }
         result.Message = message.ToString();
+        result.Code = ReplyCode.Describe(message);
         lock (_gate) _stepMessages[step.Id] = message;
         if (!Judge(step, result, message))
         {
@@ -324,10 +328,15 @@ public sealed class ScenarioRunner
             return false;
         }
         Assign(step, result, message);
-        result.Detail = $"{message.Name} {(function % 2 == 0 ? "회신" : "수신")}"
-            + (result.Judgements.Count > 0 ? ", " + string.Join(", ", result.Judgements.Select(j => $"{j.Left} = {j.Actual}")) : "");
+        result.Detail = string.Join(", ", result.Judgements.Select(j => j.Value()).Prepend(result.Code).Where(text => text.Length > 0).Distinct()
+            .Prepend($"{message.Name} {(function % 2 == 0 ? "회신" : "수신")}"));
         return true;
     }
+
+    // 회신이 오지 않은 이유. 설비가 S9로 거절했으면 무엇을 몰랐는지
+    private static string NoReply(SecsMessage sent, SecsException ex) => ex.ErrorReport is { } report
+        ? $"장비가 {sent.Name}을(를) 거절했습니다, {ReplyCode.DescribeError(report)}"
+        : $"S{sent.Stream}F{sent.Function + 1} 회신을 못 받았습니다: {ex.Message}";
 
     private async Task<bool> DelayAsync(ScenarioStep step, StepResult result, CancellationToken ct)
     {
@@ -340,43 +349,28 @@ public sealed class ScenarioRunner
     private bool Judge(ScenarioStep step, StepResult result, SecsMessage? current)
     {
         if (step.Conditions.Count == 0) return true;
-        var judgements = step.Conditions.Select(condition => Evaluate(condition, current)).ToList();
+        var judgements = step.Conditions.Select(Values(current).Judge).ToList();
         result.Judgements.AddRange(judgements);
         return step.Any ? judgements.Any(j => j.Passed) : judgements.All(j => j.Passed);
-    }
-
-    private Judgement Evaluate(Condition condition, SecsMessage? current)
-    {
-        var judgement = new Judgement { Condition = condition.ToString(), Left = condition.Left, Op = condition.Op, Expected = condition.Right };
-        try
-        {
-            judgement.Actual = ScenarioText.Substitute(condition.Left, name => Lookup(name, current));
-            judgement.Expected = ScenarioText.Substitute(condition.Right, name => Lookup(name, current));
-            (judgement.Passed, judgement.Note) = ScenarioText.Compare(judgement.Actual, condition.Op, judgement.Expected);
-        }
-        catch (FormatException ex) { judgement.Note = ex.Message; }
-        return judgement;
     }
 
     // 받은 1차 메시지가 단계의 조건에 맞는가 (값을 못 구하면 안 맞는 것)
     private bool Matches(ScenarioStep step, SecsMessage message)
     {
         if (step.Conditions.Count == 0) return true;
-        bool Passed(Condition c)
-        {
-            try { return ScenarioText.Compare(ScenarioText.Substitute(c.Left, n => Lookup(n, message)), c.Op, ScenarioText.Substitute(c.Right, n => Lookup(n, message))).Passed; }
-            catch (FormatException) { return false; }
-        }
+        var values = Values(message);
+        bool Passed(Condition c) => values.Judge(c).Passed;
         return step.Any ? step.Conditions.Any(Passed) : step.Conditions.All(Passed);
     }
 
     private void Assign(ScenarioStep step, StepResult result, SecsMessage? current)
     {
+        var values = Values(current);
         foreach (var assignment in step.Set)
         {
             var name = assignment.Variable.Trim();
             if (name.Length == 0) continue;
-            var value = ScenarioText.Compute(ScenarioText.Substitute(assignment.Value, n => Lookup(n, current)));
+            var value = ScenarioText.Compute(ScenarioText.Substitute(assignment.Value, values.Lookup));
             lock (_gate) _variables[name] = value;
             var assigned = new Assignment { Variable = name, Value = value };
             result.Values.Add(assigned);
@@ -384,25 +378,20 @@ public sealed class ScenarioRunner
         }
     }
 
-    // {이름}의 값: 변수, 지금 메시지의 항목 {3.1.2}, 다른 단계 메시지의 항목 {03:3.1.2}
-    private string? Lookup(string name, SecsMessage? current)
-    {
-        lock (_gate)
-        {
-            int colon = name.IndexOf(':');
-            if (colon > 0)
-                return _stepMessages.TryGetValue(name[..colon].Trim(), out var stepMessage) && ScenarioText.Find(stepMessage.Item, name[(colon + 1)..].Trim()) is { } item
-                    ? ScenarioText.ValueText(item) : null;
-            if (ScenarioText.IsPath(name))
-                return current != null && ScenarioText.Find(current.Item, name) is { } own ? ScenarioText.ValueText(own) : null;
-            return _variables.TryGetValue(name, out var value) ? value : null;
-        }
-    }
+    // 지금까지의 변수와 메시지로 {이름}을 채운다
+    private ScenarioValues Values(SecsMessage? current) => new(current,
+        name => { lock (_gate) return _variables.GetValueOrDefault(name); },
+        stepId => { lock (_gate) return _stepMessages.GetValueOrDefault(stepId); });
 
-    // 실패한 첫 판정 (예: {KerfWidth} 0.053 <= 0.050, 상한보다 0.003 높음)
-    private static string Why(StepResult result) => result.Judgements.FirstOrDefault(j => !j.Passed) is { } j
-        ? $"{j.Left} {j.Actual} {ScenarioText.Symbol(j.Op)} {j.Expected}{(j.Note.Length > 0 ? $" ({j.Note})" : "")}"
-        : "조건에 맞지 않음";
+    // 실패한 첫 판정 (예: {KerfWidth} 0.053 <= 0.050 (상한보다 0.003 높음)). 회신 코드는 뜻과 기준값 (예: HCACK 2 (지금은 할 수 없음), 기준값 0 또는 4)
+    private static string Why(StepResult result)
+    {
+        var failed = result.Judgements.Where(j => !j.Passed).ToList();
+        if (failed.FirstOrDefault() is not { } j) return "조건에 맞지 않음";
+        return j.Code.Length > 0
+            ? $"{j.Code}, 기준값 {string.Join(" 또는 ", failed.Where(f => f.Code == j.Code).Select(f => (f.Op == CompareOp.Equal ? "" : ScenarioText.Symbol(f.Op) + " ") + f.Expected))}"
+            : $"{j.Left} {j.Actual} {ScenarioText.Symbol(j.Op)} {j.Expected}{(j.Note.Length > 0 ? $" ({j.Note})" : "")}";
+    }
 
     private async Task<Inbound?> TakeAsync(Func<SecsMessage, bool> match, TimeSpan? limit, CancellationToken ct)
     {
@@ -457,7 +446,11 @@ public sealed class ScenarioRunner
         catch (Exception ex) when (ex is TimeoutException or SecsException)
         {
             var name = $"S{outbound.Message.Stream}F{outbound.Message.Function + 1}";
-            outbound.ReplyEntry = new CommEntry { Time = DateTime.Now, StepId = _currentStep, Message = name, Result = ex is TimeoutException ? "T3 초과" : "회신 못 받음", Data = ex.Message };
+            outbound.ReplyEntry = new CommEntry
+            {
+                Time = DateTime.Now, StepId = _currentStep, Message = name, Result = ex is TimeoutException ? "T3 초과" : "회신 못 받음",
+                Data = ex is SecsException refused ? NoReply(outbound.Message, refused) : ex.Message,
+            };
             Append(outbound.ReplyEntry);
             throw;
         }

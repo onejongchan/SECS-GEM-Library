@@ -65,6 +65,9 @@ public sealed class RunRecord
 
     /// <summary>그 단계를 마지막으로 실행한 결과.</summary>
     public StepResult? Last(string stepId) => Steps.FindLast(step => step.StepId == stepId);
+
+    /// <summary>지금 시나리오의 이 단계를 마지막으로 실행한 결과 (실행한 뒤에 번호가 바뀌었어도 찾는다).</summary>
+    public StepResult? Last(ScenarioStep step) => (Snapshot == null ? step.Id : Snapshot.Same(step)?.Id) is { } id ? Last(id) : null;
 }
 
 /// <summary>단계를 한 번 실행한 결과.</summary>
@@ -85,6 +88,9 @@ public sealed class StepResult
 
     /// <summary>이 단계가 보내거나 받은 메시지 SML.</summary>
     public string Message { get; set; } = "";
+
+    /// <summary>받은 회신의 코드와 뜻 (예: HCACK 2 (지금은 할 수 없음)). 회신 코드가 없으면 빈 글자.</summary>
+    public string Code { get; set; } = "";
 
     public List<Judgement> Judgements { get; set; } = new();
 
@@ -108,8 +114,17 @@ public sealed class Judgement
 
     public bool Passed { get; set; }
 
-    /// <summary>틀렸을 때 얼마나 벗어났는지, 또는 값을 못 구한 이유.</summary>
+    /// <summary>틀렸을 때 얼마나 벗어났는지, 또는 값을 못 구한 이유. 회신 코드면 비운다 (숫자의 차이는 뜻이 없다).</summary>
     public string Note { get; set; } = "";
+
+    /// <summary>회신 코드를 판정했으면 코드와 뜻 (예: HCACK 2 (지금은 할 수 없음)).</summary>
+    public string Code { get; set; } = "";
+
+    /// <summary>판정한 값 한 마디: 회신 코드는 뜻까지, 나머지는 "{왼쪽} = 실제값".</summary>
+    public string Value() => Code.Length > 0 ? Code : $"{Left} = {Actual}";
+
+    /// <summary>판정 표의 설명: 회신 코드는 뜻, 나머지는 틀렸을 때의 차이.</summary>
+    public string Reason() => Code.Length > 0 ? Code : Note;
 }
 
 /// <summary>통신 로그 한 줄.</summary>

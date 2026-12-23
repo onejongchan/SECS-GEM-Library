@@ -89,6 +89,7 @@ public sealed class HsmsConnection : IAsyncDisposable
     /// <summary>
     /// 1차 메시지를 보낸다. W-bit면 회신을 T3까지 기다려 돌려주고, 아니면 null을 돌려준다.
     /// T3 초과는 <see cref="TimeoutException"/>, 미연결·끊김·거절은 <see cref="SecsException"/>.
+    /// 설비가 회신 대신 S9 오류 보고를 보내면 T3를 기다리지 않고 바로 끝난다 (<see cref="SecsException.ErrorReport"/>).
     /// </summary>
     public async Task<SecsMessage?> SendAsync(SecsMessage message, CancellationToken cancellationToken = default)
     {
@@ -302,6 +303,16 @@ public sealed class HsmsConnection : IAsyncDisposable
         }
         var args = new PrimaryMessageEventArgs(message, header.ToBytes(), reply => SendReplyAsync(session, header, reply));
         Enqueue(() => PrimaryMessageReceived?.Invoke(this, args));
+        if (message is { Stream: 9, Function: 1 or 3 or 5 or 7 or 11, Item: { Format: SecsFormat.B, Count: 10 } }) FailReported(message);
+    }
+
+    // S9F1·F3·F5·F7·F11은 설비가 처리하지 못한 메시지의 헤더(MHEAD)를 담는다. 그 메시지의 회신은 오지 않는다.
+    // S9F9와 회신(짝수 Function)에 대한 보고는 설비가 연 트랜잭션 이야기라, System Bytes가 같아도 이쪽 대기와 상관없다.
+    private void FailReported(SecsMessage report)
+    {
+        var sent = Header.Read(report.Item!.GetValues<byte>());
+        if (sent.Byte3 % 2 == 1 && _pending.TryRemove(sent.SystemBytes, out var waiter))
+            waiter.TrySetException(new SecsException($"S{sent.Byte2 & 0x7F}F{sent.Byte3} answered with {report.Name}") { ErrorReport = report });
     }
 
     private async Task<Header> ControlAsync(Session session, SType request, CancellationToken ct)

@@ -20,6 +20,10 @@ public static class ScenarioText
     /// <summary>글자에 쓴 {이름}들.</summary>
     public static IEnumerable<string> Names(string text) => Placeholder.Matches(text).Select(match => match.Groups[1].Value.Trim());
 
+    // {03:3.1.2}의 단계 번호를 바꾼다. 나머지 글자는 그대로
+    internal static string RenameSteps(string text, Func<string, string> map) => Placeholder.Replace(text, match =>
+        match.Value.IndexOf(':') is > 1 and var colon ? "{" + map(match.Value[1..colon].Trim()) + match.Value[colon..] : match.Value);
+
     /// <summary>"3.1.2"처럼 메시지 항목 경로인가.</summary>
     public static bool IsPath(string name) => ItemPath.IsMatch(name);
 
@@ -65,10 +69,12 @@ public static class ScenarioText
         _ => Join(item.GetValues<decimal>()), // B, I1~I8, U1~U8: decimal은 모든 정수를 정확히 담는다
     };
 
-    /// <summary>로그 한 줄 요약: 값이 있는 항목을 ", "로 잇는다.</summary>
+    /// <summary>로그 한 줄 요약: 값이 있는 항목을 ", "로 잇는다. 회신 코드와 S9 오류 보고는 뜻을 쓴다.</summary>
     public static string Summary(SecsMessage message)
     {
-        var text = string.Join(", ", Walk(message.Item).Where(x => x.Item.Format != SecsFormat.L).Select(x => ValueText(x.Item)).Where(value => value.Length > 0));
+        if (ReplyCode.DescribeError(message) is { Length: > 0 } error) return error;
+        var text = string.Join(", ", Walk(message.Item).Where(x => x.Item.Format != SecsFormat.L)
+            .Select(x => ReplyCode.Describe(message, x.Path) is { Length: > 0 } code ? code : ValueText(x.Item)).Where(value => value.Length > 0));
         return text.Length > 80 ? text[..79] + "…" : text;
     }
 
