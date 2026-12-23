@@ -47,6 +47,7 @@ public sealed class MessageSpec
 /// <summary>
 /// 시뮬레이터가 아는 표준 메시지(SEMI E5 / E30 GEM). 스트림·펑션 시험은 이 목록 한 곳에서 한다 —
 /// 시뮬레이터 화면의 메시지 목록과 회귀 테스트의 "카탈로그 전체 보내기"가 모두 이 목록을 쓴다.
+/// SECS-GEM_Host의 Templates 창도 호스트가 보내는 메시지를 이 목록에서 보여 준다.
 /// 새 메시지는 여기에 한 줄 넣고, 가상 장비(또는 가상 호스트)에 회신을 만든다.
 /// </summary>
 public static class MessageCatalog

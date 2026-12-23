@@ -26,7 +26,7 @@ SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러
 
 ## 사용법
 
-다른 프로젝트에서 `<ProjectReference Include="..\SecsGem\SecsGem.csproj" />`로 참조한다. SECS-GEM_Host·SECS-GEM_Client 프로그램은 `..\..\..\SECS-GEM_Library\SecsGem\SecsGem.csproj`로 참조하므로 세 저장소를 같은 상위 폴더에 받는다.
+다른 프로젝트에서 `<ProjectReference Include="..\SecsGem\SecsGem.csproj" />`로 참조한다. SECS-GEM_Host·SECS-GEM_Client 프로그램은 `..\..\..\SECS-GEM_Library\SecsGem\SecsGem.csproj`로 참조하므로(Host는 Templates 창의 메시지 목록 때문에 `SecsGem.Simulation`도) 세 저장소를 같은 상위 폴더에 받는다.
 
 ```csharp
 // Equipment(Client) 쪽: 접속을 기다린다

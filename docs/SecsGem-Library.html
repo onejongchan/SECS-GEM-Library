@@ -141,7 +141,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <text x="177" y="150" text-anchor="middle" font-size="10" fill="#486581">ProjectReference</text>
 <text x="177" y="164" text-anchor="middle" font-size="9" fill="#829ab1">(별도 저장소)</text>
 </svg>
-<figcaption>그림 1. 프로젝트 참조 관계 (화살표 = 참조). Simulator와 Tests는 SecsGem도 직접 참조한다.</figcaption>
+<figcaption>그림 1. 프로젝트 참조 관계 (화살표 = 참조). Simulator와 Tests는 SecsGem도 직접 참조한다. SECS-GEM_Host는 Templates 창의 메시지 목록 때문에 SecsGem.Simulation도 참조한다.</figcaption>
 </figure>
 
 <h2 id="s2" class="page">2. 솔루션 구성</h2>
@@ -150,7 +150,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <thead><tr><th style="width:17%">프로젝트</th><th style="width:15%">종류 · 대상</th><th style="width:25%">참조</th><th>역할</th></tr></thead>
 <tbody>
 <tr><td><b>SecsGem</b></td><td>클래스 라이브러리<br>net7.0</td><td>log4net 3.3.1</td><td>SECS-II 아이템·메시지, SML 쓰기·읽기, HSMS-SS 연결. Host·Client 프로그램이 참조하는 것은 이것 하나</td></tr>
-<tr><td><b>SecsGem.Simulation</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem</td><td>시험용 GEM 가상 장비·가상 호스트와 표준 메시지 46개 목록. 시뮬레이터와 회귀 검사가 같이 쓴다</td></tr>
+<tr><td><b>SecsGem.Simulation</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem</td><td>시험용 GEM 가상 장비·가상 호스트와 표준 메시지 46개 목록. 시뮬레이터와 회귀 검사가 같이 쓰고, SECS-GEM_Host는 Templates 창에 이 목록을 쓴다</td></tr>
 <tr><td><b>SecsGem.Tests</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem, SecsGem.Simulation</td><td>회귀 검사 7개 섹션 212개 (<code>SelfTest.cs</code> 한 파일)</td></tr>
 <tr><td><b>SecsGem.SelfTest</b></td><td>콘솔<br>net7.0</td><td>SecsGem.Tests</td><td>회귀 검사 콘솔 실행기. 실패가 있으면 종료 코드 1</td></tr>
 <tr><td><b>SecsGem.Simulator</b></td><td>WPF<br>net7.0-windows</td><td>SecsGem, Simulation, Tests, CommunityToolkit.Mvvm 8.4.2, Microsoft.Extensions.DependencyInjection 8.0.1</td><td>회귀 테스트 탭(같은 검사를 화면으로)과 시뮬레이터 탭(Host·Equipment 역할로 메시지 주고받기). MVVM + DI</td></tr>
@@ -487,13 +487,13 @@ S1F3 W
 <h3>5.3 SECS-GEM_Host · SECS-GEM_Client — 라이브러리를 쓰는 프로그램</h3>
 <p>두 프로그램은 별도 저장소다. 각자 갖고 있던 HSMS·SECS-II 코드(<code>Secs\</code> 폴더)를 지우고 이 라이브러리 하나를 참조한다.</p>
 <pre>&lt;ProjectReference Include="..\..\..\SECS-GEM_Library\SecsGem\SecsGem.csproj" /&gt;</pre>
-<p class="small">상대 경로이므로 세 저장소를 같은 상위 폴더에 둔다: <code>github\SECS-GEM_Library</code>, <code>github\SECS-GEM_Host</code>, <code>github\SECS-GEM_Client</code>.</p>
+<p class="small">상대 경로이므로 세 저장소를 같은 상위 폴더에 둔다: <code>github\SECS-GEM_Library</code>, <code>github\SECS-GEM_Host</code>, <code>github\SECS-GEM_Client</code>. Host는 Templates 창의 표준 메시지 목록(<code>MessageCatalog</code>) 때문에 <code>SecsGem.Simulation\SecsGem.Simulation.csproj</code>도 참조한다.</p>
 <table>
 <thead><tr><th style="width:14%"></th><th style="width:43%">SECS-GEM_Host</th><th>SECS-GEM_Client</th></tr></thead>
 <tbody>
 <tr><td>역할</td><td>호스트. <code>HsmsOptions { Mode = Active }</code></td><td>설비. <code>HsmsOptions { Mode = Passive, IsEquipment = true }</code></td></tr>
 <tr><td>연결</td><td>DI 싱글턴 <code>HsmsConnection</code>. Connect 때 화면의 IP·Port·Device ID를 <code>Options</code>에 넣고 <code>Start</code>. Selected가 되면 S1F13을 보낸다</td><td>Start 때 Port·Device ID를 넣고 <code>Start</code>(포트가 사용 중이면 "Port 열기 실패" 로그). Selected가 되면 <code>GemEquipment</code>가 S1F13으로 통신을 확립한다</td></tr>
-<tr><td>보내기</td><td>SML 편집기 → <code>Item.Parse</code> → <code>SendAsync</code>. 템플릿 S1F1, S1F13, S1F3, S2F13, S2F33, S2F35, S2F37, S2F41. SVID/ECVID 탭은 S1F3·S2F13을 U4 ID로 보내고 값을 포맷별로 보여 준다(C2는 글자로)</td><td><code>GemEquipment</code>가 제어·공정 상태, SV·EC(gem.json), 이벤트 S6F11, 알람 S5F1, 터미널 S10F1을 <code>Item</code>으로 만든다</td></tr>
+<tr><td>보내기</td><td>SML 편집기 → <code>Item.Parse</code> → <code>SendAsync</code>. Templates 창은 표준 메시지 목록에서 호스트가 보내는 41개를 스트림별로 묶어 보여 주고 SxFy·이름·설명으로 찾는다. 고르면 S·F·W·본문이 채워진다(S1F3, S2F13, S2F33, S2F35, S2F37, S2F41은 예전 Host 템플릿 본문 그대로). SVID/ECVID 탭은 S1F3·S2F13을 U4 ID로 보내고 값을 포맷별로 보여 준다(C2는 글자로)</td><td><code>GemEquipment</code>가 제어·공정 상태, SV·EC(gem.json), 이벤트 S6F11, 알람 S5F1, 터미널 S10F1을 <code>Item</code>으로 만든다</td></tr>
 <tr><td>받은 1차 메시지</td><td>자동 회신: S1F1, S1F13, S2F17, S2F25, S5F1·F9·F11·F15, S6F1·F3·F5·F9·F11·F13, S7F1·F3·F5·F27, S10F1. 그 밖은 SxF0</td><td>S1F1·F3·F11·F13·F15·F17, S2F13·F15·F17·F29·F31·F33·F35·F37·F41, S5F3·F5·F7, S10F3·F5에 GEM 규칙대로 회신. 모르는 Stream은 S9F3, 모르는 Function은 S9F5, 본문 형식 오류는 S9F7</td></tr>
 <tr><td>로그</td><td colspan="2">log4net. 루트 로거에 붙인 <code>UiLogAppender</code>가 파일과 같은 줄을 화면 로그에 보여 준다. <code>SecsGem</code> 로거를 DEBUG로 두어 라이브러리의 SEND/RECV SML도 남는다. 파일: Host <code>logs\yyyy-MM-dd.log</code>, Client <code>Logs\SECS_yyyyMMdd.log</code></td></tr>
 </tbody>
