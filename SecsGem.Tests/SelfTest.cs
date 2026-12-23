@@ -8,6 +8,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using SecsGem.Simulation;
+using SecsGem.Simulation.Scenarios;
 
 namespace SecsGem.Tests;
 
@@ -24,6 +25,7 @@ public sealed class SelfTest
         new("HSMS: active side -> hand-written equipment", c => c.ActiveSide()),
         new("SxFy catalog: every message gets its reply", c => c.Catalog()),
         new("GEM: virtual equipment behavior", c => c.GemBehavior()),
+        new("Scenarios: flowchart runner, host and equipment", c => c.Scenarios()),
     };
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1); // 회귀로 멈춘 섹션이 있어도 다음 섹션은 돈다
@@ -453,6 +455,273 @@ internal sealed class Checks
         Check((await gem.Equipment.SendAsync(SecsMessage.Parse("""S7F3 W <L <A "UP2"> <BOOLEAN T>>""")))?.Name == "S7F0", "virtual host rejects a BOOLEAN PPBODY -> S7F0");
     }
 
+    // 시나리오 실행기: 흐름도(송신·대기·IF·변수·지연·종료)를 호스트와 장비 양쪽에서 돌려 결과, 문제 단계, 판정 근거, 통신 로그를 본다
+    public async Task Scenarios()
+    {
+        Check(ScenarioText.Compare("0.053", CompareOp.LessOrEqual, "0.050") == (false, "상한보다 0.003 높음")
+              && ScenarioText.Compare("0.039", CompareOp.GreaterOrEqual, "0.040") == (false, "하한보다 0.001 낮음")
+              && ScenarioText.Compare("T", CompareOp.Equal, "true").Passed && ScenarioText.Compare("LOT_01", CompareOp.Contains, "LOT").Passed,
+              "compare: numbers with how far off, T = true, contains");
+        Check(ScenarioText.Compute("= 2 * (3 + 1)") == "8" && ScenarioText.Compute("2026-01-01") == "2026-01-01", "'= 2 * (3 + 1)' -> 8, text without '=' stays");
+        var report = Item.Parse("<L <U4 21> <U4 8> <L <L <U4 101> <L <U1 1> <A \"Z1\"> <F8 0.053>>>>>");
+        Check(ScenarioText.ValueText(ScenarioText.Find(report, "3.1.2.3")!) == "0.053" && ScenarioText.Find(report, "2")!.GetValue<uint>() == 8
+              && ScenarioText.Find(report, "4") == null && ScenarioText.ValueText(ScenarioText.Find(Item.B(0), "1")!) == "0",
+              "item paths: 3.1.2.3 -> F8 0.053, 2 -> CEID, 4 -> none, {1} of a B body -> 0");
+
+        var presets = new Dictionary<string, MessagePreset>();
+        MessagePreset Preset(string name, string sml) => presets[name] = MessagePreset.From(name, SecsMessage.Parse(sml));
+        MessagePreset? Find(string name) => presets.GetValueOrDefault(name);
+        Preset("clear", "S2F33 W <L <U4 1> <L>>");
+        Preset("define", "S2F33 W <L <U4 2> <L <L <U4 1> <L <U4 3> <U4 4> <U4 8>>>>>");
+        Preset("link", "S2F35 W <L <U4 3> <L <L <U4 310> <L <U4 1>>>>>");
+        Preset("time", "S2F15 W <L <L <U4 203> <U4 1>>>");
+        Preset("hot", "S2F15 W <L <L <U4 202> <F4 30>>>");
+        Preset("normal", "S2F15 W <L <L <U4 202> <F4 25>>>");
+        Preset("start", """S2F41 W <L <A "START"> <L <L <A "LOTID"> <A "{LotId}">>>>""");
+        Preset("abort", """S2F41 W <L <A "ABORT"> <L>>""");
+        Preset("fly", """S2F41 W <L <A "FLY"> <L>>""");
+        Preset("ack6", "S6F12 <B 0>");
+        Preset("accept", "S2F42 <L <B 0> <L>>");
+        Preset("kerf", """S6F11 W <L <U4 21> <U4 8> <L <L <U4 101> <L <U1 1> <A "Z1"> <F8 0>>>>>""").Body!.Items[2].Items[0].Items[1].Items[2].Value = "{Kerf}";
+
+        var bad = MessagePreset.From("bad", SecsMessage.Parse("S1F3 W <L <U4 1>>"));
+        bad.Body!.Items[0].Name = "SVID";
+        bad.Body.Items[0].Value = "{X}";
+        try { bad.Build(_ => "abc"); Check(false, "U4 'abc' -> FormatException (none)"); }
+        catch (FormatException ex) { Check(ex.Message.Contains("'SVID' (1, U4)"), $"U4 'abc' -> FormatException naming the item: {ex.Message}"); }
+
+        await using var pair = new ScenarioPair(this);
+        Check(await WaitUntil(() => pair.Virtual.IsCommunicating), "host and virtual equipment connected and communicating");
+        var abort = new Scenario { Steps = { Send("01", "abort", "02"), Wait("02", "S2F42", null, null) } };
+        var setup = new[]
+        {
+            Send("01", "clear", "02"), Wait("02", "S2F34", "03", "99", Cond("{0}", CompareOp.Equal, "0")),
+            Send("03", "define", "04"), Wait("04", "S2F34", "05", "99", Cond("{0}", CompareOp.Equal, "0")),
+            Send("05", "link", "06"), Wait("06", "S2F36", "07", "99", Cond("{0}", CompareOp.Equal, "0")),
+            Send("07", "time", "08"), Wait("08", "S2F16", "09", "99", Cond("{0}", CompareOp.Equal, "0")),
+        };
+        var startCheck = new Scenario
+        {
+            Name = "공정 시작 확인",
+            Variables = { Var("LotId", "LOT_01"), Var("Min", "24"), Var("Max", "26") },
+            Steps =
+            {
+                Send("09", "start", "10"),
+                Wait("10", "S2F42", "11", "99", Cond("{1}", CompareOp.Equal, "0"), Cond("{1}", CompareOp.Equal, "4")).With(s => s.Any = true),
+                Wait("11", "S6F11", "12", "99", Cond("{2}", CompareOp.Equal, "310")).With(s =>
+                {
+                    s.Timeout = 5;
+                    s.Set = new() { Var("Temp", "{3.1.2.3}"), Var("State", "{3.1.2.1}") };
+                }),
+                If("12", "13", "98", Cond("{Temp}", CompareOp.GreaterOrEqual, "{Min}"), Cond("{Temp}", CompareOp.LessOrEqual, "{Max}")),
+                End("13", EndResult.Pass), End("98", EndResult.Fail), End("99", EndResult.Fail),
+            },
+        };
+        startCheck.Steps.InsertRange(0, setup);
+        Check(ScenarioCheck.Problems(startCheck, Find).Count == 0, "the process start scenario passes the check");
+
+        var run = await pair.RunHost(startCheck, Find);
+        Check(run.Outcome == RunOutcome.Passed && run.Variables.Any(v => v.Variable == "State" && v.Value == "2")
+              && decimal.Parse(run.Variables.First(v => v.Variable == "Temp").Value, System.Globalization.CultureInfo.InvariantCulture) is >= 24 and <= 26,
+              $"process start: setup, S2F41 -> HCACK 4, S6F11 310 -> Temp in 24..26 -> PASS ({run.Summary})");
+        Check(run.Log.Any(e => e.Sent && e.Message == "S2F41 W" && e.StepId == "09") && run.Log.Any(e => !e.Sent && e.Message == "S2F42" && e.StepId == "10" && e.Result == "회신 수신")
+              && run.Log.Any(e => e.Message == "S6F11 W" && e.StepId == "11" && e.Result == "수신 — 자동 회신"),
+              "log: S2F41 at 09, its reply at 10, S6F11 at 11 answered by the default reply");
+        Check(run.Inputs.Any(v => v.Variable == "LotId" && v.Value == "LOT_01") && run.Messages.Count == 5 && run.Snapshot?.Steps.Count == startCheck.Steps.Count,
+              "record keeps the inputs, the messages it sent and the scenario it ran");
+        Check(run.Log.First(e => e.Message == "S2F41 W").Sml.Contains("\"LOT_01\""), "{LotId} filled in the sent S2F41");
+        await pair.RunHost(abort, Find);
+
+        await pair.Host.SendAsync(presets["hot"].Build(_ => null));
+        run = await pair.RunHost(startCheck, Find);
+        var ifStep = run.Last("12");
+        Check(run.Outcome == RunOutcome.Failed && run.ProblemStep == "12" && ifStep?.Outcome == StepOutcome.Branched
+              && ifStep.Judgements[1] is { Passed: false } limit && limit.Note.StartsWith("상한보다") && run.Summary.StartsWith("12 "),
+              $"setpoint 30 -> IF false -> FAIL, problem step 12 with the judgement ({run.Summary})");
+        await pair.Host.SendAsync(presets["normal"].Build(_ => null));
+        await pair.RunHost(abort, Find);
+
+        run = await pair.RunHost(new Scenario { Steps = { Wait("01", "S6F11", "02", "03", Cond("{2}", CompareOp.Equal, "331")).With(s => s.Timeout = 0.3), End("02", EndResult.Pass), End("03", EndResult.Fail) } }, Find);
+        Check(run.Outcome == RunOutcome.Failed && run.ProblemStep == "01" && run.Steps[0].Detail.StartsWith("0.3초 동안"), $"event that never comes -> timeout path -> FAIL at 01 ({run.Steps[0].Detail})");
+
+        run = await pair.RunHost(new Scenario { Steps = { Send("01", "fly", "02"), Wait("02", "S2F42", "03", "04", Cond("{1}", CompareOp.Equal, "0")), End("03", EndResult.Pass), End("04", EndResult.Fail) } }, Find);
+        Check(run.Outcome == RunOutcome.Failed && run.ProblemStep == "02" && run.Last("02")!.Judgements[0].Actual == "1", "unknown command -> HCACK 1 fails the reply check at 02");
+
+        run = await pair.RunHost(new Scenario
+        {
+            Variables = { Var("Count", "0"), Var("LotId", "L2") },
+            Steps =
+            {
+                Send("01", "start", "02"), Wait("02", "S2F42", "03", "99", Cond("{1}", CompareOp.Equal, "4")),
+                Wait("03", "S6F11", "04", "99", Cond("{2}", CompareOp.Equal, "310")).With(s => s.Timeout = 5),
+                Send("04", "ack6", "05", "99"),
+                new() { Id = "05", Kind = StepKind.SetVariable, Next = "06", Set = { Var("Count", "= {Count} + 1"), Var("Ceid", "{03:2}") } },
+                If("06", "07", "05", Cond("{Count}", CompareOp.GreaterOrEqual, "3")),
+                End("07", EndResult.Pass), End("99", EndResult.Fail),
+            },
+        }, Find);
+        Check(run.Outcome == RunOutcome.Passed && run.Steps.Count(s => s.StepId == "05") == 3 && run.Variables.Any(v => v.Variable == "Count" && v.Value == "3")
+              && run.Variables.Any(v => v.Variable == "Ceid" && v.Value == "310"), "loop: '= {Count} + 1' three times, {03:2} reads CEID from step 03");
+        Check(run.Log.Any(e => e.Message == "S6F11 W" && e.Result == "수신 — 시나리오가 회신") && run.Log.Any(e => e.Sent && e.Message == "S6F12" && e.StepId == "04" && e.Result == "회신 송신"),
+              "a scenario with an S6F12 step replies to the S6F11 itself (no default reply)");
+        await pair.RunHost(abort, Find);
+
+        // 설계안의 예: 장비 역할 시나리오가 S2F41에 회신하고 Kerf 값을 S6F11로 보내면, 호스트 시나리오가 범위를 판정한다
+        var mock = new Scenario
+        {
+            Role = ScenarioRole.Equipment,
+            Variables = { Var("Kerf", "0.053") },
+            Steps =
+            {
+                Wait("01", "S2F41", "02", "99", Cond("{1}", CompareOp.Equal, "START")).With(s => s.Timeout = 5),
+                Send("02", "accept", "03"), Send("03", "kerf", "04"),
+                Wait("04", "S6F12", "05", "99", Cond("{0}", CompareOp.Equal, "0")),
+                End("05", EndResult.Pass), End("99", EndResult.Fail),
+            },
+        };
+        var kerfCheck = new Scenario
+        {
+            Name = "Kerf Check End",
+            Variables = { Var("LotId", "LOT_01") },
+            Steps =
+            {
+                Send("01", "start", "02"), Wait("02", "S2F42", "03", "98", Cond("{1}", CompareOp.Equal, "0")),
+                Wait("03", "S6F11", "04", "98", Cond("{2}", CompareOp.Equal, "8")).With(s => { s.Timeout = 5; s.Set = new() { Var("KerfWidth", "{3.1.2.3}") }; }),
+                Send("04", "ack6", "05"),
+                If("05", "06", "07", Cond("{KerfWidth}", CompareOp.GreaterOrEqual, "0.040"), Cond("{KerfWidth}", CompareOp.LessOrEqual, "0.050")),
+                End("06", EndResult.Pass), End("07", EndResult.Fail), End("98", EndResult.Fail),
+            },
+        };
+        foreach (var (kerf, pass) in new[] { ("0.053", false), ("0.046", true) })
+        {
+            var equipment = pair.RunEquipment(mock, Find, new[] { Var("Kerf", kerf) });
+            run = await pair.RunHost(kerfCheck, Find);
+            var mocked = await equipment;
+            var upper = run.Last("05")?.Judgements.ElementAtOrDefault(1);
+            Check(mocked.Outcome == RunOutcome.Passed && run.Outcome == (pass ? RunOutcome.Passed : RunOutcome.Failed) && upper?.Actual == kerf
+                  && (pass ? upper.Passed : upper.Note == "상한보다 0.003 높음" && run.ProblemStep == "05"),
+                  $"equipment mock sends Kerf {kerf} -> host {(pass ? "PASS" : "FAIL at 05, 상한보다 0.003 높음")} ({run.Summary})");
+        }
+
+        var pausedAt = new List<string?>();
+        var pausing = new ScenarioRunner(pair.Host, new Scenario
+        {
+            Steps =
+            {
+                new() { Id = "01", Kind = StepKind.SetVariable, Next = "02", Set = { Var("X", "1") } },
+                Wait("02", "S5F1", "03", null).With(s => s.Breakpoint = true), End("03", EndResult.Pass),
+            },
+        }, Find, pair.HostReply);
+        pausing.Updated += update => { if (update.Event == RunEvent.Paused) lock (pausedAt) pausedAt.Add(update.StepId); };
+        var paused = pausing.RunAsync();
+        Check(await WaitUntil(() => { lock (pausedAt) return pausedAt.Count > 0; }) && pausing.IsPaused && pausedAt.SequenceEqual(new[] { "02" }), "breakpoint on 02 pauses before 02");
+        pausing.Resume(stepMode: false);
+        await Task.Delay(100);
+        pausing.Stop();
+        run = await paused;
+        Check(run.Outcome == RunOutcome.Stopped && run.Steps.Last().StepId == "02", "resume, then Stop while waiting -> Stopped at 02");
+
+        var broken = new Scenario
+        {
+            Steps =
+            {
+                Send("01", "missing", "77"), Wait("02", "S2F42", "03", null), If("03", null, null),
+                new() { Id = "04", Kind = StepKind.SetVariable, Set = { Var("Y", "{Nope}") } },
+            },
+        };
+        var problems = ScenarioCheck.Problems(broken, Find);
+        Check(problems.Contains("01: 메시지 설정 'missing'이(가) 없습니다") && problems.Contains("01: 다음 단계 '77'가 없습니다")
+              && problems.Contains("02: 첫 단계에서 이어지지 않아 실행되지 않습니다") && problems.Any(p => p.StartsWith("02: S2F42은(는) 회신입니다"))
+              && problems.Contains("03: 판정 조건이 없습니다") && problems.Any(p => p.StartsWith("04: {Nope} 변수가 없습니다")) && problems.Any(p => p.StartsWith("종료 단계가 없습니다")),
+              $"check finds {problems.Count} problems: missing message and step, unreachable, reply without send, empty IF, unknown variable, no end");
+
+        var json = ScenarioJson.Serialize(kerfCheck);
+        Check(ScenarioJson.Serialize(ScenarioJson.Deserialize<Scenario>(json)) == json && json.Contains("\"Kind\": \"Wait\"") && json.Contains("Kerf Check End")
+              && !json.Contains("\"Breakpoint\""), "scenario JSON round trip: enum names, defaults left out");
+    }
+
+    private static ScenarioStep Send(string id, string message, string? next, string? @else = null) =>
+        new() { Id = id, Kind = StepKind.Send, Message = message, Next = next, Else = @else };
+
+    private static ScenarioStep Wait(string id, string expect, string? next, string? @else, params Condition[] conditions) =>
+        new() { Id = id, Kind = StepKind.Wait, Expect = expect, Next = next, Else = @else, Conditions = conditions.ToList() };
+
+    private static ScenarioStep If(string id, string? next, string? @else, params Condition[] conditions) =>
+        new() { Id = id, Kind = StepKind.If, Next = next, Else = @else, Conditions = conditions.ToList() };
+
+    private static ScenarioStep End(string id, EndResult result) => new() { Id = id, Kind = StepKind.End, Result = result };
+
+    private static Condition Cond(string left, CompareOp op, string right) => new() { Left = left, Op = op, Right = right };
+
+    private static Assignment Var(string name, string value) => new() { Variable = name, Value = value };
+
+    // 시나리오 검사용 연결: 실행 중인 시나리오가 있으면 받은 1차 메시지를 그 시나리오로, 없으면 가상 호스트·장비가 회신한다
+    private sealed class ScenarioPair : IAsyncDisposable
+    {
+        private volatile ScenarioRunner? _hostRun, _equipmentRun;
+
+        public ScenarioPair(Checks checks)
+        {
+            int port = FreePort();
+            Equipment = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Passive, IpAddress = "127.0.0.1", Port = port, IsEquipment = true, T3 = TimeSpan.FromSeconds(3) });
+            Host = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Active, IpAddress = "127.0.0.1", Port = port, T3 = TimeSpan.FromSeconds(3), T5 = TimeSpan.FromMilliseconds(200) });
+            Virtual = new VirtualEquipment(Equipment);
+            var virtualHost = new VirtualHost();
+            HostReply = async e =>
+            {
+                if (!await virtualHost.HandleAsync(e) && e.Message.ReplyExpected) await e.ReplyAsync(new SecsMessage(e.Message.Stream, 0, false));
+            };
+            EquipmentReply = async e =>
+            {
+                if (!await Virtual.HandleAsync(e) && e.Message.ReplyExpected) await e.ReplyAsync(new SecsMessage(e.Message.Stream, 0, false));
+            };
+            checks.OnPrimary(Host, e => Route(e, _hostRun, HostReply));
+            checks.OnPrimary(Equipment, e => Route(e, _equipmentRun, EquipmentReply));
+            Equipment.Start();
+            Host.Start();
+        }
+
+        public HsmsConnection Host { get; }
+
+        public HsmsConnection Equipment { get; }
+
+        public VirtualEquipment Virtual { get; }
+
+        public Func<PrimaryMessageEventArgs, Task> HostReply { get; }
+
+        public Func<PrimaryMessageEventArgs, Task> EquipmentReply { get; }
+
+        public async Task<RunRecord> RunHost(Scenario scenario, Func<string, MessagePreset?> find, IEnumerable<Assignment>? inputs = null)
+        {
+            var run = new ScenarioRunner(Host, scenario, find, HostReply);
+            _hostRun = run;
+            try { return await run.RunAsync(inputs); }
+            finally { _hostRun = null; }
+        }
+
+        public async Task<RunRecord> RunEquipment(Scenario scenario, Func<string, MessagePreset?> find, IEnumerable<Assignment>? inputs = null)
+        {
+            var run = new ScenarioRunner(Equipment, scenario, find, EquipmentReply);
+            _equipmentRun = run;
+            try { return await run.RunAsync(inputs); }
+            finally { _equipmentRun = null; }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            Virtual.Dispose();
+            await Host.StopAsync();
+            await Equipment.StopAsync();
+        }
+
+        private static Task Route(PrimaryMessageEventArgs e, ScenarioRunner? run, Func<PrimaryMessageEventArgs, Task> reply)
+        {
+            if (run == null) return reply(e);
+            run.Receive(e);
+            return Task.CompletedTask;
+        }
+    }
+
     // 가상 장비(Passive) <-> 가상 호스트(Active). 어느 쪽이든 처리기가 모르는 메시지를 받으면 실패로 센다.
     private sealed class Gem : IAsyncDisposable
     {
@@ -590,4 +859,14 @@ internal sealed class Checks
     }
 
     private static Task<Socket> Accept(TcpListener listener) => listener.AcceptSocketAsync().WaitAsync(TimeSpan.FromSeconds(3));
+}
+
+internal static class ScenarioStepExtensions
+{
+    // 검사 코드에서 단계 속성을 이어 쓴다: Wait(...).With(s => s.Timeout = 5)
+    public static ScenarioStep With(this ScenarioStep step, Action<ScenarioStep> change)
+    {
+        change(step);
+        return step;
+    }
 }

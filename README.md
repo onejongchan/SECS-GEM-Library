@@ -6,15 +6,15 @@ SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러
 - **HSMS-SS (SEMI E37.1)**: Active/Passive 접속, Select·Linktest·Separate·Reject, T3/T5/T6/T7/T8 타이머, 자동 재접속
 - **설비 쪽 오류 보고**: `IsEquipment = true`면 S9F1(모르는 Device ID)·S9F7(깨진 데이터)·S9F9(T3 초과)를 자동으로 보낸다
 
-시험용으로 GEM 가상 장비·가상 호스트와 표준 메시지 46개를 주고받는 시뮬레이터가 있다.
+시험용으로 GEM 가상 장비·가상 호스트와 표준 메시지 46개를 주고받는 시뮬레이터가 있고, 흐름도로 그린 시나리오를 실행해 단계마다 판정하는 시나리오 엔진이 있다(SECS-GEM_Host의 시나리오 시뮬레이터가 쓴다).
 
 ## 구성
 
 | 폴더 | 내용 |
 |---|---|
 | `SecsGem/` | 라이브러리 (의존성: log4net 3.3.1) |
-| `SecsGem.Simulation/` | 시험용 GEM 가상 장비(`VirtualEquipment`)·가상 호스트(`VirtualHost`)와 표준 메시지 목록(`MessageCatalog`) — 시뮬레이터와 회귀 테스트가 같이 쓴다 |
-| `SecsGem.Tests/` | 회귀 테스트 검사 모음(`SelfTest.cs`) — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속, 표준 메시지 전부 보내기, GEM 동작 |
+| `SecsGem.Simulation/` | 시험용 GEM 가상 장비(`VirtualEquipment`)·가상 호스트(`VirtualHost`), 표준 메시지 목록(`MessageCatalog`), 시나리오 엔진(`Scenarios/`) — 시뮬레이터, 회귀 테스트, SECS-GEM_Host가 쓴다 |
+| `SecsGem.Tests/` | 회귀 테스트 검사 모음(`SelfTest.cs`) — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속, 표준 메시지 전부 보내기, GEM 동작, 시나리오 실행 |
 | `SecsGem.SelfTest/` | 회귀 테스트 콘솔 실행기 — 실패가 있으면 종료 코드 1 |
 | `SecsGem.Simulator/` | WPF 시뮬레이터 (MVVM + DI) — **회귀 테스트** 탭(같은 검사를 화면으로)과 **시뮬레이터** 탭(Host·Equipment 역할로 표준 메시지 주고받기) |
 
@@ -26,7 +26,7 @@ SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러
 
 ## 사용법
 
-다른 프로젝트에서 `<ProjectReference Include="..\SecsGem\SecsGem.csproj" />`로 참조한다. SECS-GEM_Host·SECS-GEM_Client 프로그램은 `..\..\..\SECS-GEM_Library\SecsGem\SecsGem.csproj`로 참조하므로(Host는 Templates 창의 메시지 목록 때문에 `SecsGem.Simulation`도) 세 저장소를 같은 상위 폴더에 받는다.
+다른 프로젝트에서 `<ProjectReference Include="..\SecsGem\SecsGem.csproj" />`로 참조한다. SECS-GEM_Host·SECS-GEM_Client 프로그램은 `..\..\..\SECS-GEM_Library\SecsGem\SecsGem.csproj`로 참조하므로(Host는 시나리오 엔진·가상 장비·메시지 목록 때문에 `SecsGem.Simulation`도) 세 저장소를 같은 상위 폴더에 받는다.
 
 ```csharp
 // Equipment(Client) 쪽: 접속을 기다린다
@@ -181,6 +181,29 @@ PC 한 대에서 시험하려면 시뮬레이터를 두 개 띄워서 하나는 
 - PP: `PP001`(A, `STEP1 TEMP=25 TIME=60;STEP2 TEMP=30 TIME=120`), `PP002`(B `01 02 03 04`). S7F3의 PPBODY는 SEMI E5대로 B·A·정수 배열(I1~I8, U1~U8)만 받고, 그 밖(L, BOOLEAN, J, F4, F8)은 S7F0으로 거절한다(가상 호스트도 같다). 공정이 도는 동안(EXECUTING·PAUSED) 그 PP는 덮어쓰거나 지울 수 없다(ACKC7 1).
 - S14 오브젝트(OBJSPEC `""`): Carrier `CARRIER-01`·`CARRIER-02`(Capacity, SubstrateCount, LocationID, **Usage**), Substrate `W01`~`W03`(**LotID**, SubstState, SubstProcState), ControlJob(S14F9로 만든다, **ProcessOrderMgmt**). 모든 종류에 ObjID·ObjType이 있다. 굵은 속성만 S14F3으로 바꿀 수 있다(그 밖은 ERRCODE 5).
 
+## 시나리오 엔진
+
+`SecsGem.Simulation/Scenarios/`. 흐름도로 그린 시나리오를 HSMS 연결 하나로 실행하고, 단계마다 판정 근거(조건, 실제값, 기준값, 차이)와 통신 로그를 `RunRecord`에 남긴다. 역할이 Host면 명령을 보내고 이벤트를 받고, Equipment면 명령에 회신하고 이벤트를 보내는 모의 장비가 된다.
+
+| 단계 | 하는 일 | 경로 |
+|---|---|---|
+| 메시지 송신 | 메시지 설정(`MessagePreset`)에 {변수}를 채워 보낸다. 홀수 Function은 보내고 다음으로(W 회신은 뒤의 수신 대기가 받는다), 짝수 Function은 잡아 둔 1차 메시지에 회신 | 성공 → 다음, 보내기 실패 → 실패 |
+| 수신 대기 | SxFy와 조건(AND/OR)에 맞는 메시지를 기다리고 항목 값을 변수에 넣는다 | 맞음 → 다음, 시간 초과·T3·SxF0·조건 틀림 → 실패 |
+| IF 조건 | 변수·항목 비교 (둘 다 숫자면 숫자로) | 참 → 다음, 거짓 → 거짓 경로 |
+| 지연 · 변수 설정 | 쉬기 · 값 넣기 (`= {Count} + 1`은 계산) | 다음 |
+| 종료 | PASS / FAIL | |
+
+- 값 자리: `{LotId}` 변수, `{3.1.2.3}` 이 수신 단계가 받은 메시지의 항목(1부터, 점으로 L 안으로, `{0}`은 본문 전체), `{03:3.1.2.3}` 03단계 메시지의 항목.
+- 시나리오에 짝수 Function 송신 단계(예: S6F12)가 있으면 그 1차 메시지(S6F11 W)는 기다리는 수신 단계의 조건에 맞을 때 시나리오가 회신하려고 잡아 둔다. 나머지는 기본 회신(생성자에 넘긴 함수)이 바로 답하고, 끝날 때 회신 못 한 것도 기본 회신으로 답한다.
+- FAIL로 끝나면 마지막으로 실패·거짓 경로를 탄 단계가 문제 단계다. 한 단계(`StepMode`)·중단점은 단계 앞에서 멈추고 `Resume`으로 잇고, `Stop`은 중지로 끝낸다.
+- 실행 전 검사 `ScenarioCheck.Problems`, 저장 형식 `ScenarioJson`(enum 이름, 기본값 생략, 한글 그대로).
+
+```csharp
+var runner = new ScenarioRunner(connection, scenario, name => presets.GetValueOrDefault(name), DefaultReplyAsync);
+connection.PrimaryMessageReceived += (_, e) => runner.Receive(e); // 실행하는 동안 받은 1차 메시지
+RunRecord record = await runner.RunAsync();                        // record.Outcome, ProblemStep, Summary, Steps[i].Judgements
+```
+
 ## 회귀 테스트
 
 ```powershell
@@ -193,6 +216,7 @@ dotnet run --project SecsGem.SelfTest
 - 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다. 검사는 빈 포트를 쓰고, 검사가 만든 연결의 로그는 회귀 테스트 탭에만 나온다.
 - 섹션끼리는 독립이다. 한 섹션이 1분을 넘기거나 예상 못 한 예외를 던지면 실패 하나로 보고하고 다음 섹션으로 넘어간다.
 - HSMS 바이트 검사는 라이브러리 인코더를 쓰지 않고 손으로 만든 SEMI E37 프레임과 비교한다. 같은 코드끼리만 통신시키면 양쪽이 똑같이 틀려도 통과하기 때문이다.
+- **Scenarios** 섹션은 시나리오 실행기를 가상 장비와 붙여 송신·수신 짝짓기, 판정과 분기, 반복, 시간 초과, 장비 역할 시나리오 ↔ 호스트 시나리오(Kerf 0.053 FAIL / 0.046 PASS), 중단점·중지, 실행 전 검사, JSON을 지킨다.
 - 스트림·펑션은 두 섹션이 지킨다: **SxFy catalog**는 표준 메시지 전부를 보내는 쪽 역할로 보내 회신이 SxF(y+1)인지, **GEM: virtual equipment behavior**는 회신 값·ACK 코드, 이벤트·알람 보고와 그 순서, 트레이스, 원격 명령에 따른 상태 변화를 본다.
 
 검사 추가: 기존 섹션이면 그 메서드에 `Check(...)` 한 줄, 새 섹션이면 `Checks`에 메서드를 만들고 `SelfTest.All`에 한 줄을 넣는다. 콘솔과 회귀 테스트 탭 양쪽에 바로 나온다.
@@ -213,4 +237,5 @@ public async Task RemoteCommand()
 ## 포함하지 않은 것
 
 - 라이브러리: GEM 상태 모델(통신·제어 상태, 이벤트·알람 리포트 관리)은 라이브러리에 없고 가상 장비에 시험용으로만 있다. SECS-I(RS-232), HSMS-GS. C2 문자 집합 5 이상(Shift-JIS, EUC-KR 등)은 글자로 읽지 않고 바이트로 둔다.
+- 시나리오 엔진: 단계는 하나씩 차례로 실행한다(병렬 분기, 하위 시나리오 호출 없음). 조건은 글자·숫자 비교와 "포함"만 있다(정규식 없음).
 - 가상 장비: S3 캐리어 관리(E87), S4, S12 웨이퍼 맵, S16 프로세스 잡(E40), 스풀링(S2F43·S6F23), 리밋 모니터링(S2F45), 멀티 블록 문의(S2F39·S6F5), 상태 저장.

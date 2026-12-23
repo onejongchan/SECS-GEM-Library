@@ -5,7 +5,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>SecsGem 라이브러리 정리 — 구성과 회귀 검사 212개</title>
+<title>SecsGem 라이브러리 정리 — 구성, 시나리오 엔진, 회귀 검사 233개</title>
 <style>
 @page {
   size: A4;
@@ -69,11 +69,11 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 
 <div class="kicker">SECS-GEM_LIBRARY</div>
 <h1>SecsGem 라이브러리 정리</h1>
-<div class="subtitle">프로젝트 구성과 회귀 검사(시뮬레이션) 212개 항목</div>
+<div class="subtitle">프로젝트 구성, 시나리오 엔진, 회귀 검사(시뮬레이션) 233개 항목</div>
 <table class="meta">
-<tr><th>작성일</th><td>2026-12-22 (C2·JIS-8 문자열 포맷 추가 반영)</td></tr>
+<tr><th>작성일</th><td>2026-12-23 (시나리오 엔진과 SECS-GEM_Host 시나리오 시뮬레이터 반영)</td></tr>
 <tr><th>표준</th><td>SEMI E5 (SECS-II), SEMI E37.1 (HSMS-SS), SEMI E30 (GEM), SEMI E39 (S14 Object Services)</td></tr>
-<tr><th>검사 결과</th><td><code>dotnet run --project SecsGem.SelfTest</code> → 7개 섹션 212개 모두 PASS, <code>ALL PASSED</code> (종료 코드 0)</td></tr>
+<tr><th>검사 결과</th><td><code>dotnet run --project SecsGem.SelfTest</code> → 8개 섹션 233개 모두 PASS, <code>ALL PASSED</code> (종료 코드 0)</td></tr>
 </table>
 
 <nav class="toc">
@@ -82,9 +82,9 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <li><a href="#s1">한눈에 보기</a></li>
 <li><a href="#s2">솔루션 구성</a> <span class="d">— 프로젝트 5개와 파일</span></li>
 <li><a href="#s3">라이브러리 SecsGem</a> <span class="d">— 공개 API, 아이템 포맷, 문자열, 메시지·SML, HSMS 연결, 예외·로그</span></li>
-<li><a href="#s4">시험용 GEM 시뮬레이션</a> <span class="d">— 표준 메시지 46개, 가상 장비, 가상 호스트</span></li>
+<li><a href="#s4">시험용 GEM 시뮬레이션</a> <span class="d">— 표준 메시지 46개, 가상 장비, 가상 호스트, 시나리오 엔진</span></li>
 <li><a href="#s5">실행 프로그램</a> <span class="d">— SelfTest, Simulator, SECS-GEM_Host·Client</span></li>
-<li><a href="#s6">회귀 검사 212개</a> <span class="d">— 7개 섹션의 검사 하나하나: 보내는 것과 통과 조건</span></li>
+<li><a href="#s6">회귀 검사 233개</a> <span class="d">— 8개 섹션의 검사 하나하나: 보내는 것과 통과 조건</span></li>
 <li><a href="#s7">개발 흐름과 검사 추가</a></li>
 <li><a href="#s8">포함하지 않은 것</a></li>
 </ol>
@@ -97,8 +97,8 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <tr><th>HSMS-SS</th><td>Active/Passive 접속, Select·Linktest·Separate·Reject, T3·T5·T6·T7·T8 타이머, 자동 재접속</td></tr>
 <tr><th>설비 쪽 오류 보고</th><td><code>IsEquipment = true</code>면 S9F1(모르는 Device ID)·S9F7(깨진 데이터)·S9F9(T3 초과)를 자동으로 보낸다</td></tr>
 <tr><th>환경</th><td>.NET 7 (라이브러리 net7.0, WPF 프로그램 net7.0-windows), C# 11. 라이브러리의 외부 패키지는 log4net 3.3.1 하나</td></tr>
-<tr><th>쓰는 곳</th><td>SECS-GEM_Host(호스트, Active), SECS-GEM_Client(설비, Passive), SecsGem.Simulator, 회귀 검사</td></tr>
-<tr><th>검증</th><td>회귀 검사 7개 섹션 212개. 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다</td></tr>
+<tr><th>쓰는 곳</th><td>SECS-GEM_Host(호스트 · 시나리오 시뮬레이터, 모의 장비 역할도 가능), SECS-GEM_Client(설비, Passive), SecsGem.Simulator, 회귀 검사</td></tr>
+<tr><th>검증</th><td>회귀 검사 8개 섹션 233개. 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다</td></tr>
 </table>
 
 <figure>
@@ -128,10 +128,10 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <text x="632" y="51" font-size="10" fill="#52606d">콘솔 · 종료 코드 0/1</text>
 <rect x="455" y="98" width="200" height="50" rx="6" fill="#eef7f1" stroke="#7fbf95"/>
 <text x="555" y="120" font-weight="bold" fill="#0b4f3c">SecsGem.Tests</text>
-<text x="555" y="138" font-size="10" fill="#52606d">회귀 검사 7개 섹션 · 212개</text>
+<text x="555" y="138" font-size="10" fill="#52606d">회귀 검사 8개 섹션 · 233개</text>
 <rect x="455" y="168" width="200" height="50" rx="6" fill="#eef7f1" stroke="#7fbf95"/>
 <text x="555" y="190" font-weight="bold" fill="#0b4f3c">SecsGem.Simulation</text>
-<text x="555" y="208" font-size="10" fill="#52606d">가상 장비 · 가상 호스트 · 메시지 46개</text>
+<text x="555" y="208" font-size="10" fill="#52606d">가상 장비·호스트 · 메시지 46개 · 시나리오</text>
 <rect x="10" y="232" width="560" height="48" rx="6" fill="#e6effa" stroke="#2b6cb0" stroke-width="1.4"/>
 <text x="290" y="253" font-weight="bold" fill="#102a43" font-size="13.5">SecsGem (라이브러리)</text>
 <text x="290" y="271" font-size="10" fill="#334e68">SECS-II 아이템·메시지 · SML · HSMS-SS 연결</text>
@@ -141,7 +141,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <text x="177" y="150" text-anchor="middle" font-size="10" fill="#486581">ProjectReference</text>
 <text x="177" y="164" text-anchor="middle" font-size="9" fill="#829ab1">(별도 저장소)</text>
 </svg>
-<figcaption>그림 1. 프로젝트 참조 관계 (화살표 = 참조). Simulator와 Tests는 SecsGem도 직접 참조한다. SECS-GEM_Host는 Templates 창의 메시지 목록 때문에 SecsGem.Simulation도 참조한다.</figcaption>
+<figcaption>그림 1. 프로젝트 참조 관계 (화살표 = 참조). Simulator와 Tests는 SecsGem도 직접 참조한다. SECS-GEM_Host는 시나리오 엔진·가상 장비·메시지 목록 때문에 SecsGem.Simulation도 참조한다.</figcaption>
 </figure>
 
 <h2 id="s2" class="page">2. 솔루션 구성</h2>
@@ -150,8 +150,8 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <thead><tr><th style="width:17%">프로젝트</th><th style="width:15%">종류 · 대상</th><th style="width:25%">참조</th><th>역할</th></tr></thead>
 <tbody>
 <tr><td><b>SecsGem</b></td><td>클래스 라이브러리<br>net7.0</td><td>log4net 3.3.1</td><td>SECS-II 아이템·메시지, SML 쓰기·읽기, HSMS-SS 연결. Host·Client 프로그램이 참조하는 것은 이것 하나</td></tr>
-<tr><td><b>SecsGem.Simulation</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem</td><td>시험용 GEM 가상 장비·가상 호스트와 표준 메시지 46개 목록. 시뮬레이터와 회귀 검사가 같이 쓰고, SECS-GEM_Host는 Templates 창에 이 목록을 쓴다</td></tr>
-<tr><td><b>SecsGem.Tests</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem, SecsGem.Simulation</td><td>회귀 검사 7개 섹션 212개 (<code>SelfTest.cs</code> 한 파일)</td></tr>
+<tr><td><b>SecsGem.Simulation</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem</td><td>시험용 GEM 가상 장비·가상 호스트, 표준 메시지 46개 목록, 시나리오 엔진(흐름도 실행·판정·실행 기록). 시뮬레이터와 회귀 검사가 같이 쓰고, SECS-GEM_Host는 시나리오 시뮬레이터에 쓴다</td></tr>
+<tr><td><b>SecsGem.Tests</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem, SecsGem.Simulation</td><td>회귀 검사 8개 섹션 233개 (<code>SelfTest.cs</code> 한 파일)</td></tr>
 <tr><td><b>SecsGem.SelfTest</b></td><td>콘솔<br>net7.0</td><td>SecsGem.Tests</td><td>회귀 검사 콘솔 실행기. 실패가 있으면 종료 코드 1</td></tr>
 <tr><td><b>SecsGem.Simulator</b></td><td>WPF<br>net7.0-windows</td><td>SecsGem, Simulation, Tests, CommunityToolkit.Mvvm 8.4.2, Microsoft.Extensions.DependencyInjection 8.0.1</td><td>회귀 테스트 탭(같은 검사를 화면으로)과 시뮬레이터 탭(Host·Equipment 역할로 메시지 주고받기). MVVM + DI</td></tr>
 </tbody>
@@ -174,8 +174,16 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <tr><td>MessageCatalog.cs</td><td class="r">133</td><td>표준 1차 메시지 46개: 보내는 쪽, 표준 이름, 설명(본문 구조·회신 코드), 예제 SML</td></tr>
 <tr><td>VirtualEquipment.cs</td><td class="r">829</td><td>가상 장비: SV·DV·EC, 이벤트·알람, 리포트, 트레이스, 원격 명령, PP, S14 오브젝트</td></tr>
 <tr><td>VirtualHost.cs</td><td class="r">47</td><td>가상 호스트: 장비가 보내는 표준 메시지에 회신</td></tr>
+<tr class="group"><td colspan="3">SecsGem.Simulation/Scenarios/ — 시나리오 엔진 (4.4)</td></tr>
+<tr><td>Scenario.cs</td><td class="r">148</td><td>시나리오·단계·조건·변수 모델 (단계 종류 6개, 다음·실패 경로, 중단점)</td></tr>
+<tr><td>MessagePreset.cs</td><td class="r">100</td><td>메시지 설정: 이름 붙인 항목 트리, {변수} 채워 메시지 만들기</td></tr>
+<tr><td>ScenarioText.cs</td><td class="r">176</td><td>{…} 채우기, 항목 경로, 비교와 차이 설명, '=' 계산</td></tr>
+<tr><td>ScenarioRunner.cs</td><td class="r">645</td><td>실행기: 송신·수신 짝짓기, 시간 제한, 판정, 분기, 한 단계·중단점·중지</td></tr>
+<tr><td>ScenarioCheck.cs</td><td class="r">95</td><td>실행 전 검사 (끊긴 경로, 없는 메시지·변수, 회신만 기다리는 단계 등)</td></tr>
+<tr><td>RunRecord.cs</td><td class="r">149</td><td>실행 기록: 단계 결과, 판정 근거, 통신 로그, 입력값, 그때의 시나리오·메시지 사본</td></tr>
+<tr><td>ScenarioJson.cs</td><td class="r">42</td><td>저장 형식(JSON): enum 이름, 기본값·빈 목록 생략, 한글 그대로</td></tr>
 <tr class="group"><td colspan="3">SecsGem.Tests/ · SecsGem.SelfTest/ — 회귀 검사</td></tr>
-<tr><td>SelfTest.cs</td><td class="r">585</td><td>섹션 목록(<code>SelfTest.All</code>)과 검사 메서드(<code>Checks</code>)</td></tr>
+<tr><td>SelfTest.cs</td><td class="r">872</td><td>섹션 목록(<code>SelfTest.All</code>)과 검사 메서드(<code>Checks</code>)</td></tr>
 <tr><td>Program.cs</td><td class="r">22</td><td>콘솔 실행기: 섹션마다 PASS/FAIL 출력, 종료 코드</td></tr>
 <tr class="group"><td colspan="3">SecsGem.Simulator/ — WPF</td></tr>
 <tr><td>App.xaml, App.xaml.cs</td><td class="r">92</td><td>구성 루트(DI 컨테이너 등록), 공통 스타일</td></tr>
@@ -460,6 +468,34 @@ S1F3 W
 </tbody>
 </table>
 
+<h3 class="newpage">4.4 시나리오 엔진 (SecsGem.Simulation.Scenarios)</h3>
+<p>흐름도로 그린 시나리오를 HSMS 연결 하나로 실행하고, 단계마다 판정 근거(조건, 실제값, 기준값, 차이)와 통신 로그를 남긴다. 화면이 없는 코드라 SECS-GEM_Host의 시나리오 시뮬레이터(5.3)와 회귀 검사(6.8)가 같이 쓴다. 역할이 <b>Host</b>면 명령을 보내고 이벤트를 받고, <b>Equipment</b>면 명령에 회신하고 이벤트를 보내는 모의 장비가 된다.</p>
+<table>
+<thead><tr><th style="width:16%">단계</th><th>하는 일</th><th style="width:26%">경로</th></tr></thead>
+<tbody>
+<tr><td>메시지 송신</td><td>저장한 메시지 설정을 {변수}를 채워 보낸다. 홀수 Function(1차)은 보내고 바로 다음 단계로 가며, W면 회신은 뒤의 수신 대기 단계가 받는다. 짝수 Function(회신)은 시나리오가 잡아 둔 1차 메시지에 대한 회신으로 보낸다</td><td>성공 → 다음, 보내기 실패(연결 없음, 회신할 메시지 없음, 값 형식 오류) → 실패</td></tr>
+<tr><td>수신 대기</td><td>SxFy와 조건(AND/OR)에 맞는 메시지를 기다리고 항목 값을 변수에 넣는다. 1차 메시지는 조건에 맞는 것만 받고(맞지 않으면 기본 회신), 회신은 조건이 틀리면 실패다. 시간 제한 0 = 회신은 T3까지, 1차는 끝없이</td><td>맞음 → 다음, 시간 초과·T3 초과·SxF0·조건 틀림 → 실패</td></tr>
+<tr><td>IF 조건</td><td>변수와 다른 단계 메시지의 항목을 비교한다(AND/OR). 둘 다 숫자면 숫자로 비교한다</td><td>참 → 다음, 거짓 → 실패(거짓) 경로</td></tr>
+<tr><td>지연 · 변수 설정</td><td>정한 초만큼 쉰다 · 변수에 값을 넣는다('='로 시작하면 계산: <code>= {Count} + 1</code>)</td><td>다음</td></tr>
+<tr><td>종료</td><td>PASS 또는 FAIL로 끝낸다</td><td>—</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th style="width:22%">값 자리 {…}</th><th>뜻</th></tr></thead>
+<tbody>
+<tr><td><code>{LotId}</code></td><td>변수: 시나리오의 처음 값(실행 입력값), 수신 대기·변수 설정 단계가 넣은 값</td></tr>
+<tr><td><code>{3.1.2.3}</code></td><td>이 수신 단계가 받은 메시지의 항목. 1부터 세고 점으로 L 안으로 들어간다. <code>{0}</code>은 본문 전체(<code>&lt;B 0&gt;</code> 하나 같은 회신)</td></tr>
+<tr><td><code>{03:3.1.2.3}</code></td><td>03단계가 보내거나 받은 메시지의 항목 (IF·변수 설정에서)</td></tr>
+</tbody>
+</table>
+<ul>
+<li><b>회신 짝짓기</b>: 시나리오에 짝수 Function 송신 단계가 있으면(예: S6F12) 그 1차 메시지(S6F11 W)는 기다리는 수신 단계의 조건에 맞을 때 시나리오가 회신하려고 잡아 둔다. 그 밖의 1차 메시지는 기본 회신(Host 역할은 표준 회신, Equipment 역할은 가상 장비)이 바로 답한다. 시나리오가 끝날 때 회신하지 못한 것도 기본 회신으로 답해 상대가 T3까지 기다리지 않게 한다.</li>
+<li><b>문제 단계</b>: FAIL로 끝나면 마지막으로 실패·거짓 경로를 탄 단계다. 요약은 <code>05 Kerf 폭이 범위 안인가? (mm): 거짓 — {KerfWidth} 0.053 &lt;= 0.050 (상한보다 0.003 높음)</code>처럼 단계, 실제값, 기준값, 차이를 적는다.</li>
+<li><b>실행 제어</b>: 한 단계(<code>StepMode</code>)와 중단점은 단계 앞에서 멈추고 <code>Resume</code>으로 잇는다. <code>Stop</code>은 기다리던 단계에서 끝낸다(결과 "중지"). 같은 단계를 10000번 넘게 돌면 끝나지 않는 반복으로 보고 멈춘다.</li>
+<li><b>실행 기록</b>(<code>RunRecord</code>): 시나리오 이름·버전·역할, 입력값과 끝 변수값, 단계별 결과와 판정, 통신 로그(SML 포함), 실행한 시나리오와 메시지 설정의 사본. 나중에 시나리오를 고쳐도 그때 것으로 다시 볼 수 있다.</li>
+<li><b>실행 전 검사</b>(<code>ScenarioCheck</code>): 끊긴 경로, 첫 단계에서 닿지 않는 단계, 없는 메시지 설정·변수·단계, 보낸 적 없는 회신 기다리기, 조건 없는 IF, 종료 단계 없음, 역할과 맞지 않는 보내는 쪽을 "단계: 문제" 줄로 돌려준다.</li>
+</ul>
+
 <h2 id="s5">5. 실행 프로그램</h2>
 <h3>5.1 SecsGem.SelfTest — 콘솔 회귀 검사</h3>
 <pre>dotnet run --project SecsGem.SelfTest</pre>
@@ -470,7 +506,7 @@ S1F3 W
 <table>
 <thead><tr><th style="width:14%">탭</th><th>하는 일</th></tr></thead>
 <tbody>
-<tr><td>회귀 테스트</td><td>콘솔과 같은 212개 검사를 화면으로 돌린다. <b>전체 실행</b> 또는 섹션 앞 <b>▶</b>(그 섹션만). 끝나면 통과한 섹션은 접히고 실패한 섹션은 펼쳐져 ✘ 표시된 검사가 보인다. 오른쪽 실행 로그는 콘솔 출력과 같다. 검사는 빈 포트를 쓰므로 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다</td></tr>
+<tr><td>회귀 테스트</td><td>콘솔과 같은 233개 검사를 화면으로 돌린다. <b>전체 실행</b> 또는 섹션 앞 <b>▶</b>(그 섹션만). 끝나면 통과한 섹션은 접히고 실패한 섹션은 펼쳐져 ✘ 표시된 검사가 보인다. 오른쪽 실행 로그는 콘솔 출력과 같다. 검사는 빈 포트를 쓰므로 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다</td></tr>
 <tr><td>시뮬레이터</td><td>역할(Host/Equipment)·모드(Active/Passive)·IP·Port·Device ID를 고르고 시작. 왼쪽 표준 메시지 목록(지금 역할이 보내는 것만, SxFy·이름·설명으로 검색)에서 골라 SML을 고쳐 보낸다. 받은 메시지에는 역할에 따라 가상 장비나 가상 호스트가 자동 회신한다. 자동 회신이 모르는 W-bit 메시지는 "회신 대기"로 두고 직접 쓴 회신을 보낼 수 있다. Equipment 역할에서는 가상 장비 상태와 알람 발생/해제·이벤트 보고 버튼이 나온다</td></tr>
 </tbody>
 </table>
@@ -487,20 +523,33 @@ S1F3 W
 <h3>5.3 SECS-GEM_Host · SECS-GEM_Client — 라이브러리를 쓰는 프로그램</h3>
 <p>두 프로그램은 별도 저장소다. 각자 갖고 있던 HSMS·SECS-II 코드(<code>Secs\</code> 폴더)를 지우고 이 라이브러리 하나를 참조한다.</p>
 <pre>&lt;ProjectReference Include="..\..\..\SECS-GEM_Library\SecsGem\SecsGem.csproj" /&gt;</pre>
-<p class="small">상대 경로이므로 세 저장소를 같은 상위 폴더에 둔다: <code>github\SECS-GEM_Library</code>, <code>github\SECS-GEM_Host</code>, <code>github\SECS-GEM_Client</code>. Host는 Templates 창의 표준 메시지 목록(<code>MessageCatalog</code>) 때문에 <code>SecsGem.Simulation\SecsGem.Simulation.csproj</code>도 참조한다.</p>
+<p class="small">상대 경로이므로 세 저장소를 같은 상위 폴더에 둔다: <code>github\SECS-GEM_Library</code>, <code>github\SECS-GEM_Host</code>, <code>github\SECS-GEM_Client</code>. Host는 시나리오 엔진·가상 장비·표준 메시지 목록 때문에 <code>SecsGem.Simulation\SecsGem.Simulation.csproj</code>도 참조한다.</p>
 <table>
 <thead><tr><th style="width:14%"></th><th style="width:43%">SECS-GEM_Host</th><th>SECS-GEM_Client</th></tr></thead>
 <tbody>
-<tr><td>역할</td><td>호스트. <code>HsmsOptions { Mode = Active }</code></td><td>설비. <code>HsmsOptions { Mode = Passive, IsEquipment = true }</code></td></tr>
-<tr><td>연결</td><td>DI 싱글턴 <code>HsmsConnection</code>. Connect 때 화면의 IP·Port·Device ID를 <code>Options</code>에 넣고 <code>Start</code>. Selected가 되면 S1F13을 보낸다</td><td>Start 때 Port·Device ID를 넣고 <code>Start</code>(포트가 사용 중이면 "Port 열기 실패" 로그). Selected가 되면 <code>GemEquipment</code>가 S1F13으로 통신을 확립한다</td></tr>
-<tr><td>보내기</td><td>SML 편집기 → <code>Item.Parse</code> → <code>SendAsync</code>. Templates 창은 표준 메시지 목록에서 호스트가 보내는 41개를 스트림별로 묶어 보여 주고 SxFy·이름·설명으로 찾는다. 고르면 S·F·W·본문이 채워진다(S1F3, S2F13, S2F33, S2F35, S2F37, S2F41은 예전 Host 템플릿 본문 그대로). SVID/ECVID 탭은 S1F3·S2F13을 U4 ID로 보내고 값을 포맷별로 보여 준다(C2는 글자로)</td><td><code>GemEquipment</code>가 제어·공정 상태, SV·EC(gem.json), 이벤트 S6F11, 알람 S5F1, 터미널 S10F1을 <code>Item</code>으로 만든다</td></tr>
-<tr><td>받은 1차 메시지</td><td>자동 회신: S1F1, S1F13, S2F17, S2F25, S5F1·F9·F11·F15, S6F1·F3·F5·F9·F11·F13, S7F1·F3·F5·F27, S10F1. 그 밖은 SxF0</td><td>S1F1·F3·F11·F13·F15·F17, S2F13·F15·F17·F29·F31·F33·F35·F37·F41, S5F3·F5·F7, S10F3·F5에 GEM 규칙대로 회신. 모르는 Stream은 S9F3, 모르는 Function은 S9F5, 본문 형식 오류는 S9F7</td></tr>
+<tr><td>역할</td><td>호스트(Active). 환경 설정에서 Equipment로 바꾸면 Passive로 기다리는 모의 장비</td><td>설비. <code>HsmsOptions { Mode = Passive, IsEquipment = true }</code></td></tr>
+<tr><td>연결</td><td>DI 싱글턴 <code>HsmsConnection</code>. 연결 때 환경 설정의 역할·모드·IP·Port·Device ID·T3를 <code>Options</code>에 넣고 <code>Start</code>. Host 역할은 Selected가 되면 S1F13을 보낸다</td><td>Start 때 Port·Device ID를 넣고 <code>Start</code>(포트가 사용 중이면 "Port 열기 실패" 로그). Selected가 되면 <code>GemEquipment</code>가 S1F13으로 통신을 확립한다</td></tr>
+<tr><td>보내기</td><td>시나리오의 송신 단계(저장한 메시지 설정에 변수를 채워). 수동 송신 화면은 SML 편집기 → <code>Item.Parse</code> → <code>SendAsync</code>이고, Templates 목록은 표준 메시지 목록에서 호스트가 보내는 41개를 스트림별로 묶어 보여 주고 SxFy·이름·설명으로 찾는다. 고르면 S·F·W·본문이 채워진다(S1F3, S2F13, S2F33, S2F35, S2F37, S2F41은 예전 Host 템플릿 본문 그대로). SVID/ECVID 탭은 S1F3·S2F13을 U4 ID로 보내고 값을 포맷별로 보여 준다(C2는 글자로)</td><td><code>GemEquipment</code>가 제어·공정 상태, SV·EC(gem.json), 이벤트 S6F11, 알람 S5F1, 터미널 S10F1을 <code>Item</code>으로 만든다</td></tr>
+<tr><td>받은 1차 메시지</td><td>시나리오가 실행 중이면 시나리오로(4.4 회신 짝짓기). 그 밖에 Host 역할의 자동 회신: S1F1, S1F13, S2F17, S2F25, S5F1·F9·F11·F15, S6F1·F3·F5·F9·F11·F13, S7F1·F3·F5·F27, S10F1. 그 밖은 SxF0. Equipment 역할은 가상 장비(4.2)가 회신</td><td>S1F1·F3·F11·F13·F15·F17, S2F13·F15·F17·F29·F31·F33·F35·F37·F41, S5F3·F5·F7, S10F3·F5에 GEM 규칙대로 회신. 모르는 Stream은 S9F3, 모르는 Function은 S9F5, 본문 형식 오류는 S9F7</td></tr>
 <tr><td>로그</td><td colspan="2">log4net. 루트 로거에 붙인 <code>UiLogAppender</code>가 파일과 같은 줄을 화면 로그에 보여 준다. <code>SecsGem</code> 로거를 DEBUG로 두어 라이브러리의 SEND/RECV SML도 남는다. 파일: Host <code>logs\yyyy-MM-dd.log</code>, Client <code>Logs\SECS_yyyyMMdd.log</code></td></tr>
 </tbody>
 </table>
+<h4>SECS-GEM_Host 시나리오 시뮬레이터</h4>
+<table>
+<thead><tr><th style="width:14%">화면</th><th>하는 일</th></tr></thead>
+<tbody>
+<tr><td>시나리오</td><td><b>흐름 편집</b>: 흐름도(성공·참은 아래, 실패·거짓은 오른쪽), 단계 추가(메시지 송신, 수신 대기, IF 조건, 지연, 변수 설정, 종료), 단계 설정(메시지 설정, 조건 AND/OR, 변수에 저장, 경로, 중단점), 받은 메시지 항목 경로 힌트, IF를 이전 실행값으로 확인, 검사, 저장(버전 +1). <b>실행 화면</b>: ▶ 실행 · 한 단계 · 계속 · 중지, 진행에 따른 단계 색, 문제 단계(빨강), 고른 단계의 판정 근거와 범위 막대("상한보다 0.003 높습니다"), 받은 메시지 원문, 아래 탭 통신 로그 · 판정 이력 · 변수 값</td></tr>
+<tr><td>메시지</td><td>메시지 설정(S2F41, S6F11 등) 만들기·고치기: 표준 메시지에서 새로, 항목 표(경로 · 이름 · 형식 · 값 · 단위 · 고정값/변수), SML로 본문 바꾸기, 설정 모양과 이번 실행에 쓸 값 미리보기, 이 설정을 쓰는 시나리오, 지금 보내기. 이름을 바꾸면 쓰는 시나리오도 따라간다</td></tr>
+<tr><td>실행 이력</td><td>실행 목록(시나리오로 거르기), 두 실행 비교(결과 · 단계 경로 · 변수 · 입력값의 차이, 숫자는 +/- 값), 실행 화면에서 보기, 문제 단계로 이동, 입력값 불러오기, CSV 내보내기</td></tr>
+<tr><td>수동 송신 · SVID/ECVID</td><td>예전 SECS Message · SVID/ECVID 탭. 수동 송신한 메시지는 [메시지 설정으로 저장]으로 시나리오에서 다시 쓴다</td></tr>
+<tr><td>환경 설정</td><td>역할, HSMS 모드 · IP · Port · Device ID · T3, 프로젝트 폴더 열기, 예제 다시 넣기</td></tr>
+</tbody>
+</table>
+<p>MVVM(CommunityToolkit.Mvvm) + DI(Microsoft.Extensions.DependencyInjection): 서비스 <code>ProjectStore</code>(JSON 저장), <code>SecsSession</code>(연결과 역할, 받은 메시지를 실행 중인 시나리오나 기본 회신으로), <code>Navigator</code>, <code>IDialogs</code>와 화면마다 뷰모델 하나를 싱글턴으로 등록한다. 프로젝트 폴더(기본 <code>문서\SECS-GEM_Host</code>, <code>--data &lt;폴더&gt;</code>로 바꿈)에 <code>messages\</code>, <code>scenarios\</code>, <code>runs\RUN-###.json</code>, <code>settings.json</code>으로 저장하고, 지운 것은 <code>deleted\</code>로 옮긴다. 처음 열면 예제 메시지 설정 14개와 시나리오 5개(GEM 초기화, 공정 시작 확인, 레시피 전송, Kerf Check End와 그 장비 쪽 모의 응답)를 넣는다.</p>
+<p class="small">Host 두 개를 한 PC에서 Equipment 역할(모의 장비)과 Host 역할로 연결해 UI 자동화로 확인했다(24개): Kerf 0.053 → 검증 실패와 문제 단계 05·"상한보다 0.003 높습니다", 장비 쪽 단계를 저장한 "정상" 메시지 설정으로 바꿔 0.046 → 검증 통과, 실행 이력 비교 KerfWidth 0.053 → 0.046 (-0.007), IF를 이전 실행값으로 확인, 가상 장비를 상대로 GEM 초기화 · 공정 시작 확인 · 레시피 전송 통과, 한 단계 · 중지.</p>
 <p class="small">적용 후 두 프로그램을 한 PC에서 서로 연결해 통신 확립, ON-LINE 전환과 S6F11, S1F3·S2F13 조회, S2F41 원격 명령, S9F3·S9F7, 알람 S5F1, 터미널 S10F1, 끊고 다시 연결, 종료까지 확인했다.</p>
 
-<h2 id="s6">6. 회귀 검사 212개</h2>
+<h2 id="s6">6. 회귀 검사 233개</h2>
 <p>검사는 <code>SecsGem.Tests/SelfTest.cs</code> 한 곳에 있고, 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다. 기능을 고칠 때마다 돌려 이전 기능이 그대로인지 확인하는 용도다.</p>
 <div class="stats">
 <div class="stat"><div class="v">22</div><div class="k">format bytes</div></div>
@@ -510,7 +559,8 @@ S1F3 W
 <div class="stat"><div class="v">7</div><div class="k">HSMS active side</div></div>
 <div class="stat"><div class="v">52</div><div class="k">SxFy catalog</div></div>
 <div class="stat"><div class="v">66</div><div class="k">GEM behavior</div></div>
-<div class="stat total"><div class="v">212</div><div class="k">합계</div></div>
+<div class="stat"><div class="v">21</div><div class="k">scenarios</div></div>
+<div class="stat total"><div class="v">233</div><div class="k">합계</div></div>
 </div>
 <table>
 <thead><tr><th style="width:4%">#</th><th style="width:29%">섹션 (콘솔 이름)</th><th style="width:6%" class="r">검사</th><th>무엇을 지키나</th><th style="width:27%">방법</th></tr></thead>
@@ -522,6 +572,7 @@ S1F3 W
 <tr><td>6.5</td><td>HSMS: active side -&gt; hand-written equipment</td><td class="r">7</td><td>Active 쪽 Select.req 바이트, Linktest 주기, T6, T5, Separate</td><td>손으로 만든 설비(TCP 리스너)</td></tr>
 <tr><td>6.6</td><td>SxFy catalog: every message gets its reply</td><td class="r">52</td><td>표준 메시지 46개를 보내는 쪽 역할로 전부 보내 회신 SxF(y+1)</td><td>가상 장비 ↔ 가상 호스트</td></tr>
 <tr><td>6.7</td><td>GEM: virtual equipment behavior</td><td class="r">66</td><td>회신 값·ACK 코드, 이벤트·알람 보고와 그 순서, 트레이스, 원격 명령에 따른 상태, PP, S14</td><td>호스트에서 SML로 보내고 회신과 받은 보고 확인</td></tr>
+<tr><td>6.8</td><td>Scenarios: flowchart runner, host and equipment</td><td class="r">21</td><td>비교·계산·항목 경로, 시나리오 실행(송신·수신 짝짓기, 판정, 분기, 반복, 시간 초과), 장비 역할 시나리오와 호스트 시나리오, 중단점·중지, 실행 전 검사, JSON</td><td>가상 장비·가상 호스트와 시나리오 실행기</td></tr>
 </tbody>
 </table>
 <h4>판정 방식</h4>
@@ -829,6 +880,35 @@ S1F3 W
 </tbody>
 </table>
 
+<h3 class="sec newpage">6.8 Scenarios: flowchart runner, host and equipment — 21개</h3>
+<p>앞 4개는 비교·계산·항목 경로·메시지 설정을 연결 없이 확인한다. 나머지는 가상 장비(Passive)와 호스트(Active)를 연결하고 시나리오 실행기로 실행한다(6.6과 같은 구성, T3 3초). 실행 중인 시나리오가 없는 쪽은 가상 장비·가상 호스트가 회신한다. 검사 이름 뒤 괄호에는 실행 요약이 붙어 출력된다.</p>
+<table>
+<thead><tr><th>#</th><th style="width:31%">검사 이름</th><th style="width:34%">보내는 것 / 하는 일</th><th>통과 조건</th></tr></thead>
+<tbody>
+<tr><td class="n">1</td><td class="name">compare: numbers with how far off, T = true, contains</td><td><code>0.053 &lt;= 0.050</code>, <code>0.039 &gt;= 0.040</code>, <code>T == true</code>, <code>LOT_01 포함 LOT</code></td><td>거짓 "상한보다 0.003 높음", 거짓 "하한보다 0.001 낮음", 참, 참</td></tr>
+<tr><td class="n">2</td><td class="name">'= 2 * (3 + 1)' -&gt; 8, text without '=' stays</td><td>변수 설정의 계산</td><td>"8", <code>2026-01-01</code>은 그대로</td></tr>
+<tr><td class="n">3</td><td class="name">item paths: 3.1.2.3 -&gt; F8 0.053, 2 -&gt; CEID, 4 -&gt; none, {1} of a B body -&gt; 0</td><td><code>&lt;L &lt;U4 21&gt; &lt;U4 8&gt; &lt;L &lt;L &lt;U4 101&gt; &lt;L &lt;U1 1&gt; &lt;A "Z1"&gt; &lt;F8 0.053&gt;&gt;&gt;&gt;&gt;</code>에서 찾기</td><td>0.053, 8, 없음. 값 하나인 B 본문은 {1}로도 읽힌다</td></tr>
+<tr><td class="n">4</td><td class="name">U4 'abc' -&gt; FormatException naming the item</td><td>이름이 SVID인 U4 항목에 {X} = "abc"</td><td>오류 글에 <code>'SVID' (1, U4)</code></td></tr>
+<tr><td class="n">5</td><td class="name">host and virtual equipment connected and communicating</td><td>호스트(Active)와 가상 장비(Passive), T3 3초</td><td>통신 확립</td></tr>
+<tr><td class="n">6</td><td class="name">the process start scenario passes the check</td><td>공정 시작 시나리오(리포트 정의·연결, ProcessTime 1초, START, S6F11 310, IF 24~26)를 검사</td><td>문제 0개</td></tr>
+<tr><td class="n">7</td><td class="name">process start: setup, S2F41 -&gt; HCACK 4, S6F11 310 -&gt; Temp in 24..26 -&gt; PASS</td><td>실행</td><td>PASS, 변수 State = 2(EXECUTING), Temp 24~26</td></tr>
+<tr><td class="n">8</td><td class="name">log: S2F41 at 09, its reply at 10, S6F11 at 11 answered by the default reply</td><td>통신 로그</td><td>09단계 S2F41 W 송신, 10단계 S2F42 "회신 수신", 11단계 S6F11 W "수신 — 자동 회신"</td></tr>
+<tr><td class="n">9</td><td class="name">record keeps the inputs, the messages it sent and the scenario it ran</td><td>실행 기록</td><td>입력값 LotId, 메시지 설정 5개, 시나리오 사본</td></tr>
+<tr><td class="n">10</td><td class="name">{LotId} filled in the sent S2F41</td><td>보낸 S2F41의 SML</td><td>"LOT_01"이 들어 있다</td></tr>
+<tr><td class="n">11</td><td class="name">setpoint 30 -&gt; IF false -&gt; FAIL, problem step 12 with the judgement</td><td>EC 202 = 30으로 바꾸고 다시 실행</td><td>FAIL, 문제 단계 12, 상한 판정 거짓 "상한보다 …", 요약이 "12 "로 시작</td></tr>
+<tr><td class="n">12</td><td class="name">event that never comes -&gt; timeout path -&gt; FAIL at 01</td><td>S6F11 CEID 331을 0.3초 기다림</td><td>실패 경로로 FAIL, 문제 단계 01, "0.3초 동안 … 수신 없음"</td></tr>
+<tr><td class="n">13</td><td class="name">unknown command -&gt; HCACK 1 fails the reply check at 02</td><td>S2F41 "FLY", S2F42 조건 <code>{1} == 0</code></td><td>FAIL, 문제 단계 02, 실제값 1</td></tr>
+<tr><td class="n">14</td><td class="name">loop: '= {Count} + 1' three times, {03:2} reads CEID from step 03</td><td>START → S6F11 310 → S6F12 → 변수 설정 <code>Count = {Count} + 1</code>, <code>Ceid = {03:2}</code> → IF <code>{Count} &gt;= 3</code>(거짓이면 다시 변수 설정)</td><td>PASS, 변수 설정 3번, Count 3, Ceid 310</td></tr>
+<tr><td class="n">15</td><td class="name">a scenario with an S6F12 step replies to the S6F11 itself (no default reply)</td><td>같은 실행의 로그</td><td>S6F11 W "수신 — 시나리오가 회신", 04단계 S6F12 "회신 송신"</td></tr>
+<tr><td class="n">16</td><td class="name">equipment mock sends Kerf 0.053 -&gt; host FAIL at 05, 상한보다 0.003 높음</td><td>장비 역할 시나리오(S2F41 START 기다림 → S2F42 → S6F11 Kerf {Kerf} → S6F12 기다림)와 호스트 시나리오(Kerf 0.040~0.050)를 함께 실행</td><td>장비 PASS, 호스트 FAIL, 문제 단계 05, 차이 "상한보다 0.003 높음"</td></tr>
+<tr><td class="n">17</td><td class="name">equipment mock sends Kerf 0.046 -&gt; host PASS</td><td>장비 입력값 Kerf 0.046</td><td>장비 PASS, 호스트 PASS</td></tr>
+<tr><td class="n">18</td><td class="name">breakpoint on 02 pauses before 02</td><td>02단계에 중단점</td><td>멈춤 알림이 02 하나, IsPaused</td></tr>
+<tr><td class="n">19</td><td class="name">resume, then Stop while waiting -&gt; Stopped at 02</td><td>Resume, 0.1초 뒤 Stop</td><td>결과 중지, 마지막 단계 02</td></tr>
+<tr><td class="n">20</td><td class="name">check finds 9 problems: missing message and step, unreachable, reply without send, empty IF, unknown variable, no end</td><td>일부러 틀린 시나리오를 검사</td><td>없는 메시지 설정, 없는 다음 단계, 닿지 않는 단계, 보낸 적 없는 회신 기다리기, 조건 없는 IF, 없는 변수, 종료 단계 없음</td></tr>
+<tr><td class="n">21</td><td class="name">scenario JSON round trip: enum names, defaults left out</td><td>Kerf Check End를 JSON으로 저장하고 읽기</td><td>같은 JSON, <code>"Kind": "Wait"</code>, 기본값(Breakpoint) 생략</td></tr>
+</tbody>
+</table>
+
 <h2 id="s7">7. 개발 흐름과 검사 추가</h2>
 <ol>
 <li><b>기능을 고쳤으면</b> 회귀 검사로 기존 기능이 그대로인지 확인한다: 시뮬레이터 회귀 테스트 탭의 <b>전체 실행</b>, 또는 <code>dotnet run --project SecsGem.SelfTest</code>.</li>
@@ -857,6 +937,7 @@ public async Task RemoteCommand()
 <h2 id="s8">8. 포함하지 않은 것</h2>
 <ul>
 <li><b>라이브러리</b>: GEM 상태 모델(통신·제어 상태, 이벤트·알람 리포트 관리)은 라이브러리에 없다 — 프로그램(SECS-GEM_Client의 <code>GemEquipment</code>)과 시험용 가상 장비에 있다. SECS-I(RS-232), HSMS-GS. C2 문자 집합 5 이상(Shift-JIS, EUC-KR 등)은 글자로 읽지 않고 바이트로 둔다.</li>
+<li><b>시나리오 엔진</b>: 단계는 하나씩 차례로 실행한다(병렬 분기, 하위 시나리오 호출 없음). 조건은 글자·숫자 비교와 "포함"만 있다(정규식 없음). 흐름도 배치는 자동이다(끌어서 옮기기 없음).</li>
 <li><b>가상 장비</b>: S3 캐리어 관리(E87), S4, S12 웨이퍼 맵, S16 프로세스 잡(E40), 스풀링(S2F43·S6F23), 리밋 모니터링(S2F45), 멀티 블록 문의(S2F39·S6F5), 상태 저장.</li>
 </ul>
 
