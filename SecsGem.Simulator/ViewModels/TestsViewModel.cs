@@ -52,15 +52,16 @@ public sealed partial class TestsViewModel : ObservableObject
             section.Start();
             Log.Append($"-- {section.Name}{Environment.NewLine}");
             var watch = Stopwatch.StartNew();
-            // 화면이 멈추지 않게 백그라운드에서. 결과는 UI 스레드로 넘겨 받는다.
+            // 백그라운드에서 돌리고 검사 결과는 Invoke(동기)로 넘긴다 — InvokeAsync로 쌓으면 클릭에서 이어진 이 await(Send 우선순위)가
+            // 그 줄들보다 먼저 돌아와 Finish가 덜 찬 섹션을 본다. Normal은 라이브러리 로그(UiLogAppender)와 순서를 맞추려고.
             await Task.Run(() =>
             {
                 InTest.Value = true;
-                return section.Test.RunAsync((ok, name) => _dispatcher.InvokeAsync(() =>
+                return section.Test.RunAsync((ok, name) => _dispatcher.Invoke(() =>
                 {
                     section.Add(ok, name);
                     Log.Append($"{(ok ? "PASS" : "FAIL")}  {name}{Environment.NewLine}");
-                }));
+                }, DispatcherPriority.Normal));
             });
             section.Finish(watch.Elapsed);
         }
