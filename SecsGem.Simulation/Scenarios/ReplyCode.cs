@@ -40,6 +40,9 @@ public sealed class ReplyCode
         (7, 2) => new("PPGNT", "0", "허가", "이미 있는 PPID", "공간 부족", "잘못된 PPID", "바쁨, 다시 시도", "받지 않음"),
         (7, 4) or (7, 18) or (7, 24) => new("ACKC7", "0", "수락", "허용 안 됨", "길이 오류", "매트릭스 초과", "없는 PPID", "지원하지 않는 모드", "수락, 끝나면 알림"),
         (10, 2) or (10, 4) or (10, 6) or (10, 10) => new("ACKC10", "0", "표시함", "표시하지 않음", "없는 단말"),
+        (12, 2) => new("SDACK", "0", "수락"),
+        (12, 6) => new("GRNT1", "0", "허가", "바쁨, 다시 시도", "공간 부족", "Map이 너무 큼", "이미 있는 ID", "없는 ID", "모르는 Map 형식"),
+        (12, 10) => new("MDACK", "0", "수락", "형식 오류", "없는 ID", "중단, 버림"),
         (14, 2) or (14, 4) or (14, 6) or (14, 8) => new("OBJACK", "2.1", "성공", "오류"),
         (14, 10) => new("OBJACK", "3.1", "성공", "오류"),
         (14, 12) => new("OBJACK", "1", "성공", "오류"),
@@ -67,5 +70,5 @@ public sealed class ReplyCode
     } is { Length: > 0 } reason ? $"{message.Name} ({reason})" : "";
 
     private string Meaning(byte value) => value < _meanings.Length ? _meanings[value]
-        : Name is "ACKC5" or "ACKC6" ? "오류, 받지 않음" : "표준에 없는 코드";
+        : Name is "ACKC5" or "ACKC6" or "SDACK" ? "오류, 받지 않음" : "표준에 없는 코드";
 }

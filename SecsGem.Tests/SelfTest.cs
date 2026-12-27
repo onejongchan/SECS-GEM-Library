@@ -27,6 +27,13 @@ public sealed class SelfTest
         new("GEM: virtual equipment behavior", c => c.GemBehavior()),
         new("Scenarios: flowchart runner, host and equipment", c => c.Scenarios()),
         new("Scenarios: editing the flowchart", c => c.ScenarioEditing()),
+        new("Lots: strip map messages (S12)", c => c.StripMaps()),
+        new("Lots: equipment, reports and steps as settings", c => c.LineSetups()),
+        new("Lots: SAW and VISION, registration to Lot End", c => c.OneLot()),
+        new("Lots: overlapping lots of one job", c => c.OverlappingLots()),
+        new("Lots: other equipment and other flows", c => c.OtherLines()),
+        new("Lots: finding what went wrong", c => c.LotProblems()),
+        new("Lots: VIDs and events read from the equipment", c => c.NameLists()),
     };
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(1); // 회귀로 멈춘 섹션이 있어도 다음 섹션은 돈다
@@ -49,7 +56,7 @@ public sealed class SelfTest
     }
 }
 
-internal sealed class Checks
+internal sealed partial class Checks
 {
     // 모든 포맷이 들어간 아이템 (빈 값, 경곗값, 중첩 포함)
     private static readonly Item AllFormats = Item.L(

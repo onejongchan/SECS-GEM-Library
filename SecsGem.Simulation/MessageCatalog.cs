@@ -106,6 +106,13 @@ public static class MessageCatalog
         Host("Terminal Display, Multi-Block", "여러 줄 <L TID <L TEXT...>>. → S10F6 ACKC10", """S10F5 W <L <B 0> <L <A "Line 1"> <A "Line 2">>>"""),
         Host("Broadcast", "모든 터미널에 표시. → S10F10 ACKC10", """S10F9 W <A "Broadcast message">"""),
 
+        // S12 Wafer Mapping (Strip·Tray Map). 가상 호스트는 받은 Map을 두었다가 돌려준다. Map의 형식은 Type 2(배열)
+        Equipment("Map Set-up Data Send", "올릴 Map의 크기 <L MID IDTYP FNLOC FFROT ORLOC RPSEL <L REFP...> DUTMS XDIES YDIES ROWCT COLCT NULBC PRDCT PRAXI>. → S12F2 SDACK 0 = 수락", """S12F1 W <L <A "STRIP-001"> <B 0> <U2 0> <U2 0> <B 2> <U1 0> <L> <A ""> <U2 0> <U2 0> <U2 2> <U2 4> <A "."> <U4 8> <B 0>>"""),
+        Equipment("Map Set-up Data Request", "받을 Map의 크기 <L MID IDTYP MAPFT FNLOC FFROT ORLOC PRAXI BCEQU NULBC>. → S12F4 <L MID IDTYP FNLOC ORLOC RPSEL <L REFP...> DUTMS XDIES YDIES ROWCT COLCT PRDCT BCEQU NULBC MLCL>, 없으면 빈 <L>", """S12F3 W <L <A "STRIP-001"> <B 0> <B 1> <U2 0> <U2 0> <B 2> <B 0> <A ""> <A ".">>"""),
+        Equipment("Map Transmit Inquire", "Map을 올려도 되는지 <L MID IDTYP MAPFT MLCL>, MAPFT 1 = 배열. → S12F6 GRNT1 0 = 허가, 1 = 바쁨, 5 = 없는 ID, 6 = 모르는 형식", """S12F5 W <L <A "STRIP-001"> <B 0> <B 1> <U4 34>>"""),
+        Equipment("Map Data Send Type 2", "Map 올리기 <L MID IDTYP STRP BINLT>. BINLT는 S12F1의 ROWCT x COLCT칸을 한 줄로 이은 Bin 코드다. → S12F10 MDACK 0 = 수락, 1 = 형식 오류, 2 = 없는 ID", """S12F9 W <L <A "STRIP-001"> <B 0> <I2 0 0> <A "111111X1">>"""),
+        Equipment("Map Data Request Type 2", "Map 받기 <L MID IDTYP>. → S12F16 <L MID IDTYP STRP BINLT>, 없으면 빈 <L>", """S12F15 W <L <A "STRIP-001"> <B 0>>"""),
+
         // S14 Object Services (E39)
         Host("GetAttr Request", "오브젝트 속성 <L OBJSPEC OBJTYPE <L OBJID...> <L <L ATTRID ATTRDATA ATTRRELN>...> <L ATTRID...>>. OBJSPEC \"\" = 장비, OBJID·ATTRID 목록이 비면 전체. 종류: Carrier, Substrate, ControlJob. → S14F2 <L <L <L OBJID <L <L ATTRID ATTRDATA>...>>...> <L OBJACK <L <L ERRCODE ERRTEXT>...>>>", """S14F1 W <L <A ""> <A "Carrier"> <L> <L> <L <A "Capacity"> <A "SubstrateCount"> <A "Usage">>>"""),
         Host("SetAttr Request", "속성 변경 <L OBJSPEC OBJTYPE <L OBJID...> <L <L ATTRID ATTRDATA>...>>. 읽기 전용이면 ERRCODE 5. → S14F4", """S14F3 W <L <A ""> <A "Carrier"> <L <A "CARRIER-01">> <L <L <A "Usage"> <A "TEST">>>>"""),
@@ -123,6 +130,7 @@ public static class MessageCatalog
         6 => "Data Collection",
         7 => "Process Program Management",
         10 => "Terminal Services",
+        12 => "Wafer Mapping",
         14 => "Object Services",
         _ => "",
     };
