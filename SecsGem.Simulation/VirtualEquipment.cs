@@ -135,6 +135,10 @@ public sealed class VirtualEquipment : IDisposable
         return true;
     }
 
+    /// <summary>모르는 메시지의 거절 (E5): 아는 Stream이면 S9F5, 아니면 S9F3. 본문은 받은 메시지의 헤더.</summary>
+    public static SecsMessage Refuse(PrimaryMessageEventArgs e) =>
+        new(9, (byte)(e.Message.Stream is 1 or 2 or 5 or 6 or 7 or 10 or 14 ? 5 : 3), false, Item.B(e.Header));
+
     /// <summary>알람 발생(true)·해제(false). 보고가 켜진 알람이면 S5F1을, 이어서 이벤트 AlarmSet(330)·AlarmCleared(331)를 보낸다.</summary>
     public void SetAlarm(uint alid, bool set)
     {

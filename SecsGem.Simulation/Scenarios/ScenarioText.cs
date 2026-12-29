@@ -57,6 +57,23 @@ public static class ScenarioText
         return root.Format == SecsFormat.L ? Children(root, "") : new[] { ("0", root) };
     }
 
+    /// <summary>
+    /// 두 본문에서 다른 항목들과 경로 (한쪽에만 있으면 다른 쪽은 null). 형식만 달라도 다르다.
+    /// shortcut: L 안은 순서대로 견주므로 가운데에 항목이 하나 끼면 그 뒤가 모두 다르게 나온다, 그런 비교가 잦으면 첫 항목(ID)으로 짝을 맞춘다
+    /// </summary>
+    public static IEnumerable<(string Path, Item? Before, Item? After)> Differences(Item? before, Item? after, string path = "0")
+    {
+        bool IsList(Item? item) => item is null or { Format: SecsFormat.L };
+        int count = Math.Max(before?.Count ?? 0, after?.Count ?? 0);
+        if (IsList(before) && IsList(after) && count > 0)
+        {
+            Item? At(Item? list, int i) => i < list?.Count ? list[i] : null;
+            for (int i = 0; i < count; i++)
+                foreach (var difference in Differences(At(before, i), At(after, i), path == "0" ? $"{i + 1}" : $"{path}.{i + 1}")) yield return difference;
+        }
+        else if (before?.ToString() != after?.ToString()) yield return (path, before, after);
+    }
+
     /// <summary>판정과 변수에 쓰는 값: A·J·C2는 글자, 숫자(B 포함)는 10진수(여러 개면 공백으로), BOOLEAN은 T/F, L은 한 줄 SML.</summary>
     public static string ValueText(Item item) => item.Format switch
     {

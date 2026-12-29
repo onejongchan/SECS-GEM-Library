@@ -17,6 +17,15 @@ public sealed class ReplyCode
     /// <summary>본문에서의 자리 (<see cref="ScenarioText.Find"/>의 경로). S2F42의 HCACK은 "1", 본문이 코드 하나면 "0".</summary>
     public string Path { get; }
 
+    /// <summary>수락을 뜻하는 값들. 0 말고도 이미 ON-LINE(ONLACK 2), 수락하고 끝나면 알림(HCACK 4, ACKC7 6)이 있다.</summary>
+    public IReadOnlyList<string> Accepts => Name switch
+    {
+        "ONLACK" => new[] { "0", "2" },
+        "HCACK" => new[] { "0", "4" },
+        "ACKC7" => new[] { "0", "6" },
+        _ => new[] { "0" },
+    };
+
     /// <summary>이 메시지의 회신 코드. 코드가 없는 메시지(S1F4, S6F11 등)는 null.</summary>
     public static ReplyCode? Of(byte stream, byte function) => (stream, function) switch
     {

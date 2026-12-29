@@ -57,9 +57,9 @@ public static class ScenarioCheck
                     else
                     {
                         CheckNames(Values(preset.Body), hasMessage: false);
-                        if (preset.Function % 2 == 1 && MessageCatalog.All.FirstOrDefault(spec => spec.Message.Stream == preset.Stream && spec.Message.Function == preset.Function) is { } spec
-                            && !spec.IsSentBy(scenario.Role == ScenarioRole.Equipment))
-                            Add($"{spec.Message.Name}은(는) 보통 {(scenario.Role == ScenarioRole.Host ? "장비" : "호스트")}가 보내는 메시지입니다");
+                        var specs = MessageCatalog.All.Where(spec => spec.Message.Stream == preset.Stream && spec.Message.Function == preset.Function).ToList(); // S1F13은 양쪽이 보내고 본문만 다르다
+                        if (preset.Function % 2 == 1 && specs.Count > 0 && !specs.Exists(spec => spec.IsSentBy(scenario.Role == ScenarioRole.Equipment)))
+                            Add($"{preset.Id}은(는) 보통 {(scenario.Role == ScenarioRole.Host ? "장비" : "호스트")}가 보내는 메시지입니다");
                         bool Takes(ScenarioStep o) => o.Kind == StepKind.Wait && ScenarioText.TryParseName(o.Expect, out byte stream, out byte function)
                                                       && stream == preset.Stream && (preset.Function == 0 ? function % 2 == 1 : function + 1 == preset.Function);
                         if (preset.Function % 2 == 0 && Skips(step, Takes))

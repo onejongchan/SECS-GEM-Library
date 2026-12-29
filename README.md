@@ -1,20 +1,20 @@
 # SECS-GEM-Library
 
-SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러리 (.NET 7).
+SECS/GEM Host와 Equipment(Client) 프로그램이 같이 쓰는 C# 라이브러리 (.NET 7). 고객사 HOST가 준비되지 않았어도 사내와 현장에서 장비의 SECS/GEM 기능을 검증하는 것이 이 라이브러리와 두 프로그램의 목적이다.
 
 - **SECS-II (SEMI E5)**: 모든 포맷(L, B, BOOLEAN, A, J, C2, I1~I8, U1~U8, F4, F8)의 아이템·메시지 인코딩/디코딩, SML 텍스트 쓰기와 읽기(`Item.Parse`, `SecsMessage.Parse`)
 - **HSMS-SS (SEMI E37.1)**: Active/Passive 접속, Select·Linktest·Separate·Reject, T3/T5/T6/T7/T8 타이머, 자동 재접속
 - **설비 쪽 오류 보고**: `IsEquipment = true`면 S9F1(모르는 Device ID)·S9F7(깨진 데이터)·S9F9(T3 초과)를 자동으로 보낸다
 
-시험용으로 GEM 가상 장비·가상 호스트와 표준 메시지 51개를 주고받는 시뮬레이터가 있고, 흐름도로 그린 시나리오를 실행해 단계마다 판정하는 시나리오 엔진이 있다(SECS-GEM_Host의 시나리오 시뮬레이터가 쓴다). 장비마다 다른 VID, 리포트(S2F33), 이벤트(S2F35, S2F37)와 진행 단계를 설정으로 적어 두고, 여러 Lot을 호스트 쪽과 장비 쪽 양쪽으로 돌리는 [장비 구성과 Lot 흐름](#장비-구성과-lot-흐름)도 있다.
+시험용으로 GEM 가상 장비·가상 호스트와 표준 메시지 51개를 주고받는 시뮬레이터가 있고, 흐름도로 그린 시나리오를 실행해 단계마다 판정하는 시나리오 엔진이 있다(SECS-GEM_Host의 시나리오 시뮬레이터가 쓴다). 다른 현장의 [통신 로그로 시나리오를 만들](#통신-로그로-시나리오-만들기) 수 있고, 시나리오 여러 개를 이어 돌리는 [연속 실행](#연속-실행과-gem-기본-점검)에는 ID를 몰라도 어느 장비에나 쓸 수 있는 GEM 기본 점검이 들어 있다. 장비마다 다른 VID, 리포트(S2F33), 이벤트(S2F35, S2F37)와 진행 단계를 설정으로 적어 두고, 여러 Lot을 호스트 쪽과 장비 쪽 양쪽으로 돌리는 [장비 구성과 Lot 흐름](#장비-구성과-lot-흐름)도 있다.
 
 ## 구성
 
 | 폴더 | 내용 |
 |---|---|
 | `SecsGem/` | 라이브러리 (의존성: log4net 3.3.1) |
-| `SecsGem.Simulation/` | 시험용 GEM 가상 장비(`VirtualEquipment`)·가상 호스트(`VirtualHost`), 표준 메시지 목록(`MessageCatalog`), 시나리오 엔진(`Scenarios/`), 장비 구성과 Lot 흐름(`Lots/`) — 시뮬레이터, 회귀 테스트, SECS-GEM_Host, SECS-GEM_Client가 쓴다 |
-| `SecsGem.Tests/` | 회귀 테스트 검사 모음(`SelfTest.cs`, Lot 흐름은 `SelfTest.Lots.cs`) — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속, 표준 메시지 전부 보내기, GEM 동작, 시나리오 실행과 편집, 장비 구성과 Lot 흐름 |
+| `SecsGem.Simulation/` | 시험용 GEM 가상 장비(`VirtualEquipment`)·가상 호스트(`VirtualHost`), 표준 메시지 목록(`MessageCatalog`), 시나리오 엔진, 연속 실행, 통신 로그 읽기(`Scenarios/`), 장비의 SV·DV·EC·CEID·알람 목록(`IdList`), 고객사별 프로젝트 폴더(`ProjectFolders`), 장비 구성과 Lot 흐름(`Lots/`) — 시뮬레이터, 회귀 테스트, SECS-GEM_Host, SECS-GEM_Client가 쓴다 |
+| `SecsGem.Tests/` | 회귀 테스트 검사 모음(`SelfTest.cs`와 `SelfTest.Lists.cs`, `SelfTest.Suites.cs`, `SelfTest.Logs.cs`, `SelfTest.Projects.cs`, `SelfTest.Lots.cs`) — 코덱, SML 파서, 손으로 만든 HSMS 프레임과의 바이트 비교, 타이머, 재접속, 표준 메시지 전부 보내기, GEM 동작, 장비의 목록, 시나리오 실행과 편집, 연속 실행, 통신 로그 읽기, 프로젝트, 장비 구성과 Lot 흐름 |
 | `SecsGem.SelfTest/` | 회귀 테스트 콘솔 실행기 — 실패가 있으면 종료 코드 1 |
 | `SecsGem.Simulator/` | WPF 시뮬레이터 (MVVM + DI) — **회귀 테스트** 탭(같은 검사를 화면으로)과 **시뮬레이터** 탭(Host·Equipment 역할로 표준 메시지 주고받기) |
 
@@ -200,12 +200,79 @@ PC 한 대에서 시험하려면 시뮬레이터를 두 개 띄워서 하나는 
 - 회신 코드는 `ReplyCode`가 뜻을 붙여 로그와 판정에 쓴다 (예: `HCACK 2 (지금은 할 수 없음)`).
 - 흐름도 편집은 `ScenarioEdit`: 단계를 넣기, 옮기기, 지우기, 복사, 붙여넣기 하면 앞뒤 선을 잇고 번호를 흐름 순서대로 다시 매기며 `{03:3.1.2.3}`의 번호도 함께 고친다. 번호가 바뀌어도 같은 단계는 `ScenarioStep.Key`로 찾는다.
 - 실행 전 검사 `ScenarioCheck.Problems`, 저장 형식 `ScenarioJson`(enum 이름, 기본값 생략, 한글 그대로).
+- 두 메시지의 다른 항목은 `ScenarioText.Differences`가 경로와 함께 준다. SECS-GEM_Host의 실행 이력이 두 실행을 견줄 때 쓴다.
+- `MessagePreset.AutoReply`를 켠 회신 설정은 시나리오가 직접 회신하지 않는 메시지에 표준 회신 대신 쓴다. 값에 `{2.1}`을 쓰면 받은 메시지의 그 항목이 들어간다. 고르고 보내는 것은 프로그램이 한다(SECS-GEM_Host의 `SecsSession`).
+- `ScenarioImport.Fit`은 다른 프로젝트의 시나리오를 거기서 쓰는 메시지와 함께 가져온다. 이름이 같고 내용이 다른 메시지에는 번호를 붙이고 단계가 가리키는 이름도 고친다.
 
 ```csharp
 var runner = new ScenarioRunner(connection, scenario, name => presets.GetValueOrDefault(name), DefaultReplyAsync);
 connection.PrimaryMessageReceived += (_, e) => runner.Receive(e); // 실행하는 동안 받은 1차 메시지
 RunRecord record = await runner.RunAsync();                        // record.Outcome, ProblemStep, Summary, Steps[i].Judgements
 ```
+
+### 연속 실행과 GEM 기본 점검
+
+`Suite`는 시나리오 여러 개를 순서대로 돌린다. 몇 번 반복할지, 시나리오 사이에 몇 초 쉴지, FAIL이면 멈출지를 정하고, 줄마다 변수의 처음 값을 바꿔 쓸 수 있어서 같은 시나리오를 값만 달리해 여러 번 넣을 수 있다. 결과는 `SuiteRecord` 하나이고, 시나리오마다 결과와 문제 단계, 실행 이력의 번호가 들어 있다. 중단점은 건너뛴다.
+
+`GemCheck`는 장비의 ID를 몰라도 돌릴 수 있는 시나리오 13개다. SVID와 CEID가 필요하면 장비가 알려 준 목록의 첫 번째 것을 쓴다. 공정과 레시피는 건드리지 않는다.
+
+| 시나리오 | 보내는 것 |
+|---|---|
+| 01 통신 확립, 02 온라인 전환 | S1F13, S1F1, S1F17 |
+| 03 SV, 04 EC, 05 이벤트와 DV 목록 | S1F11, S1F3, S2F29, S2F13, S1F23, S1F21 |
+| 06 리포트와 이벤트 연결 | S2F33, S2F35, S2F37 (시험용 리포트 하나를 만들고 지운다) |
+| 07 트레이스 | S2F23, S6F1 |
+| 08 알람 목록, 09 레시피 목록 | S5F5, S5F7, S7F19 |
+| 10 시각과 루프백, 11 단말 표시 | S2F17, S2F25, S10F3 |
+| 12 없는 명령 거절, 13 없는 메시지 거절 | S2F41, S1F99 |
+
+장비가 지원하지 않는 기능은 FAIL로 남는다. 고객사가 쓰지 않는 기능이면 그 줄을 뺀다.
+
+### 통신 로그로 시나리오 만들기
+
+`CommLog`는 통신 로그에서 메시지를 읽고, `LogScenario`는 그중 고른 메시지로 시나리오와 메시지 설정을 만든다. 다른 현장의 로그를 손으로 옮기지 않고 시험에 쓰려는 것이다. SECS-GEM_Host에서는 시나리오 화면의 **로그에서**이다.
+
+- 이 라이브러리의 로그와, 본문을 SML로 쓰는 다른 프로그램의 로그를 읽는다. 메시지 이름은 `S6F11 W`, `'S6F11'W`, `S06F11 (W)`, `Stream=6 Function=11`을, 방향은 `SEND` `RECV`, `-->` `<--`, `EQ>>HOST`, `송신` `수신`을 알아본다. 본문은 `<L [2]`와 `<L,2`, 항목 이름이나 줄마다 시각이 붙은 것도 읽는다.
+- 회신은 System Bytes로 짝을 맞추고, 없으면 먼저 보낸 것부터 맞춘다. 읽지 못한 본문은 까닭과 줄 번호를 알리고 다음 메시지부터 계속 읽는다.
+- 이쪽이 보낸 메시지는 송신과 회신 확인이 되고, 상대가 보낸 메시지는 CEID, RCMD, ALID가 같은 것을 기다리는 단계가 된다. 기다리는 시간은 로그에서 걸린 시간으로 정한다. 같은 로그로 호스트 쪽도 장비 쪽도 만들 수 있다.
+- 원격 명령의 파라미터와 PPID는 변수가 된다. 다른 메시지에 같은 값이 있으면 그 변수와 견주므로 LOTID를 바꿔 실행해도 된다.
+- 로그도 실행 기록(`LogScenario.Record`, 결과는 `Logged`)으로 남아서, 시험한 결과를 항목마다 로그와 비교할 수 있다.
+- `LogScenario.Doubt`는 정상 흐름이 아니거나 다시 실행할 때 오지 않을 메시지(회신 없음, 거절, 알람, 트레이스, 연결할 때 오는 S1F13 등)를 까닭과 함께 알려 준다. 화면에서는 그런 줄이 처음에 체크되어 있지 않다.
+
+```csharp
+var log = CommLog.Read(new[] { File.ReadAllText("site.log") });
+var writer = CommLog.GuessWriter(log.Primaries) ?? ScenarioRole.Host; // 로그를 쓴 쪽
+var normal = log.Primaries.Where(m => LogScenario.Doubt(m, ScenarioRole.Host, writer).Length == 0).ToList();
+var made = new LogScenario("현장 로그", ScenarioRole.Host, writer, normal, DefaultReply, log.EventNames, DateTime.Today);
+// made.Scenario, made.Messages(메시지 설정), made.Record(로그를 같은 단계로 옮긴 실행 기록)
+```
+
+## 장비의 목록과 기준 비교
+
+`SecsGem.Simulation/IdList.cs`. 장비에 물어서 SV(S1F11, S1F3), DV(S1F21), EC(S2F29, S2F13), CEID와 딸린 VID(S1F23), 알람(S5F5)의 목록과 값을 받고, 고객사가 준 표(CSV, 엑셀에서 복사한 글자)와 견준다. 장비에 없는 ID, 이름, 단위, 형식, EC의 값과 범위, 딸린 VID가 다른 것, 최소와 최대를 벗어난 EC 값을 찾고, 기준에 없는 ID도 알린다. 표의 열은 이름으로 알아본다(`SVID`, `SV_NAME`, `ID`, `이름` 등).
+
+```csharp
+var list = new IdList();
+await list.ReadAsync(host);                       // 목록. 답하지 않은 것은 list.Problems
+await list.ReadValuesAsync(host, list.Rows);      // SV와 EC의 지금 값
+foreach (var check in list.Check(IdList.Parse(File.ReadAllText("customer.csv"))).Where(c => c.Passed == false))
+    Console.WriteLine($"{check.Row.Kind} {check.Row.Id}: {check.Note}");
+```
+
+목록을 주지 않는 장비(S1F0, S9F5)에는 ID를 적어서 묻는다. SECS-GEM_Host에서는 **SVID / ECID / CEID** 화면이다.
+
+## 프로젝트
+
+`ProjectFolders`는 고객사나 장비마다 따로 두는 폴더들이다. 바탕 폴더(`문서\SECS-GEM_Host`, 또는 `--data`로 준 폴더)가 첫 프로젝트 "기본"이고 나머지는 그 아래 `projects\이름`에 있다. SECS-GEM_Host가 만들고 열며, SECS-GEM_Client는 Host가 마지막으로 연 것을 읽는다.
+
+| 폴더, 파일 | 내용 |
+|---|---|
+| `messages`, `scenarios`, `suites` | 메시지 설정, 시나리오, 연속 실행 |
+| `lines`, `jobs` | 장비 구성, Job |
+| `runs`, `suiteruns`, `jobruns` | 실행 결과 |
+| `settings.json`, `*.csv` | 역할과 연결, 기준 목록 |
+
+`Create`는 새 프로젝트를 만들면서 다른 프로젝트의 설정과 만든 것을 복사하고(결과는 빼고), `Export`와 `Import`는 프로젝트를 결과까지 zip 하나로 옮긴다. 사내에서 만든 것을 현장 PC로, 현장 결과를 사내로 옮길 때 쓴다.
 
 ## 장비 구성과 Lot 흐름
 
@@ -285,13 +352,15 @@ host.Start(new Job
 dotnet run --project SecsGem.SelfTest
 ```
 
-- 검사는 `SecsGem.Tests/SelfTest.cs`에 있고 Lot 흐름의 검사만 `SelfTest.Lots.cs`에 나누어 둔다. 콘솔 실행기와 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다.
+- 검사는 `SecsGem.Tests/SelfTest.cs`에 있고, 목록, 연속 실행, 통신 로그, 프로젝트, Lot 흐름의 검사는 `SelfTest.*.cs`에 나누어 둔다. 콘솔 실행기와 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다.
 - 콘솔은 모두 통과하면 `ALL PASSED`와 종료 코드 0, 실패가 있으면 `N FAILED`와 종료 코드 1로 끝난다.
 - 회귀 테스트 탭은 **전체 실행**이나 섹션 앞의 **▶**(그 섹션만)로 돌린다. 끝나면 통과한 섹션은 접히고 실패한 섹션은 펼쳐져 ✘ 표시된 검사가 보인다. 오른쪽 실행 로그는 콘솔 출력과 같다.
 - 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다. 검사는 빈 포트를 쓰고, 검사가 만든 연결의 로그는 회귀 테스트 탭에만 나온다.
 - 섹션끼리는 독립이다. 한 섹션이 1분을 넘기거나 예상 못 한 예외를 던지면 실패 하나로 보고하고 다음 섹션으로 넘어간다.
 - HSMS 바이트 검사는 라이브러리 인코더를 쓰지 않고 손으로 만든 SEMI E37 프레임과 비교한다. 같은 코드끼리만 통신시키면 양쪽이 똑같이 틀려도 통과하기 때문이다.
-- **Scenarios** 섹션은 시나리오 실행기를 가상 장비와 붙여 송신·수신 짝짓기, 판정과 분기, 반복, 시간 초과, 장비 역할 시나리오 ↔ 호스트 시나리오(Kerf 0.053 FAIL / 0.046 PASS), 중단점·중지, 실행 전 검사, JSON을 지킨다. 편집 섹션은 흐름도를 고친 뒤의 선과 번호를 본다.
+- **Scenarios** 섹션은 시나리오 실행기를 가상 장비와 붙여 송신·수신 짝짓기, 판정과 분기, 반복, 시간 초과, 장비 역할 시나리오 ↔ 호스트 시나리오(Kerf 0.053 FAIL / 0.046 PASS), 중단점·중지, 실행 전 검사, JSON을 지킨다. 편집 섹션은 흐름도를 고친 뒤의 선과 번호를 본다. 연속 실행 섹션은 GEM 기본 점검을 가상 장비에 돌리고, 일부 메시지에 답하지 않는 장비에서는 그 시나리오만 FAIL인지 본다.
+- 통신 로그 섹션 둘은 여러 모양의 로그를 읽는 것과, 가상 장비와 주고받은 로그로 만든 시나리오를 다시 실행하는 것을 본다. 한 로그로 만든 호스트 쪽과 장비 쪽을 서로 붙여도 PASS여야 한다.
+- 목록 섹션은 장비의 목록 읽기와 기준 비교를, 프로젝트 섹션은 폴더 만들기, 복사, zip과 시나리오 가져오기를 본다.
 - **Lots** 섹션 일곱은 S12 메시지의 구조, 장비 구성의 저장과 잘못 적은 것 찾기, 설정대로 나가는 S2F33, S2F35, S2F37을 본다. 그리고 `LineHost`와 `VirtualLine`을 붙여 Lot 하나의 처음부터 끝, 겹쳐 도는 두 Lot, 장비가 하나이거나 셋인 흐름과 단계를 고친 흐름, 거절과 재시도, 일부러 낸 오류를 알아채는지를 본다. 마지막 섹션은 장비에서 읽은 VID와 이벤트의 목록을 표에 넣는 것과, 목록을 주지 않거나 표준과 다르게 답하는 장비를 본다.
 - 스트림·펑션은 두 섹션이 지킨다: **SxFy catalog**는 표준 메시지 전부를 보내는 쪽 역할로 보내 회신이 SxF(y+1)인지, **GEM: virtual equipment behavior**는 회신 값·ACK 코드, 이벤트·알람 보고와 그 순서, 트레이스, 원격 명령에 따른 상태 변화를 본다.
 
@@ -313,6 +382,7 @@ public async Task RemoteCommand()
 ## 포함하지 않은 것
 
 - 라이브러리: GEM 상태 모델(통신·제어 상태, 이벤트·알람 리포트 관리)은 라이브러리에 없고 가상 장비에 시험용으로만 있다. SECS-I(RS-232), HSMS-GS. C2 문자 집합 5 이상(Shift-JIS, EUC-KR 등)은 글자로 읽지 않고 바이트로 둔다.
-- 시나리오 엔진: 단계는 하나씩 차례로 실행한다(병렬 분기, 하위 시나리오 호출 없음). 조건은 글자·숫자 비교와 "포함"만 있다(정규식 없음).
+- 시나리오 엔진: 단계는 하나씩 차례로 실행한다(병렬 분기, 하위 시나리오 호출 없음). 조건은 글자·숫자 비교와 "포함"만 있다(정규식 없음). GEM 기본 점검은 ID를 U4로 보내므로 다른 형식을 쓰는 장비면 그 메시지 설정의 형식을 바꾼다. 스풀링, 리밋 모니터링, GEM300(E39, E40, E87, E90, E94) 점검은 없다.
+- 통신 로그: 꺾쇠가 있는 SML로 적힌 글자 로그만 읽는다. 바이너리 로그, XML, JSON, 꺾쇠 없는 목록(`L,2`)은 읽지 않는다. 로그로 만든 시나리오에 지연과 실패했을 때의 갈래는 없다.
 - Lot 흐름: 같은 일을 나눠 하는 병렬 장비, 여러 장비가 한 연결을 같이 쓰는 설비, CEID 하나를 여러 단계에 쓰기, Lot마다 다른 Recipe, S2F49, Map Type 1(행)·3(좌표), 단계마다의 제한 시간(화면에는 지금 기다리는 단계가 나온다).
 - 가상 장비: S3 캐리어 관리(E87), S4, S12 Map(Lot 흐름에만 있다), S16 프로세스 잡(E40), 스풀링(S2F43·S6F23), 리밋 모니터링(S2F45), 멀티 블록 문의(S2F39·S6F5), 상태 저장.

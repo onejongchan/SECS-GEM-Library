@@ -6,6 +6,9 @@ public enum RunOutcome
     Passed,
     Failed,
     Stopped,
+
+    /// <summary>실행한 것이 아니라 통신 로그에서 옮긴 기록 (<see cref="LogScenario"/>). 시험한 결과와 비교하는 기준이다.</summary>
+    Logged,
 }
 
 public enum StepOutcome

@@ -22,6 +22,9 @@ public sealed class MessagePreset
     /// <summary>W-bit (회신 요청).</summary>
     public bool Wait { get; set; }
 
+    /// <summary>상대의 1차 메시지에 시나리오가 직접 회신하지 않으면 이 설정으로 회신한다 (짝수 Function만). 값의 {1.2}는 받은 메시지의 항목이다.</summary>
+    public bool AutoReply { get; set; }
+
     /// <summary>본문. S1F1처럼 헤더만 있는 메시지는 null.</summary>
     public PresetItem? Body { get; set; }
 

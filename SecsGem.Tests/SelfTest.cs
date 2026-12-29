@@ -25,8 +25,13 @@ public sealed class SelfTest
         new("HSMS: active side -> hand-written equipment", c => c.ActiveSide()),
         new("SxFy catalog: every message gets its reply", c => c.Catalog()),
         new("GEM: virtual equipment behavior", c => c.GemBehavior()),
+        new("Lists: SVs, DVs, ECs, events and alarms against a reference", c => c.IdLists()),
         new("Scenarios: flowchart runner, host and equipment", c => c.Scenarios()),
         new("Scenarios: editing the flowchart", c => c.ScenarioEditing()),
+        new("Scenarios: several in a row, and the basic GEM check", c => c.Suites()),
+        new("Logs: messages of this and other tools", c => c.CommLogs()),
+        new("Scenarios: made from a communication log", c => c.LogScenarios()),
+        new("Projects: a folder per customer, and scenarios from another one", c => c.Projects()),
         new("Lots: strip map messages (S12)", c => c.StripMaps()),
         new("Lots: equipment, reports and steps as settings", c => c.LineSetups()),
         new("Lots: SAW and VISION, registration to Lot End", c => c.OneLot()),
@@ -491,6 +496,10 @@ internal sealed partial class Checks
         Check(ScenarioText.ValueText(ScenarioText.Find(report, "3.1.2.3")!) == "0.053" && ScenarioText.Find(report, "2")!.GetValue<uint>() == 8
               && ScenarioText.Find(report, "4") == null && ScenarioText.ValueText(ScenarioText.Find(Item.B(0), "1")!) == "0",
               "item paths: 3.1.2.3 -> F8 0.053, 2 -> CEID, 4 -> none, {1} of a B body -> 0");
+        string Differences(string? before, string? after) => string.Join(", ", ScenarioText.Differences(before == null ? null : Item.Parse(before), after == null ? null : Item.Parse(after)).Select(d => $"{d.Path} {d.Before?.ToString() ?? "-"} {d.After?.ToString() ?? "-"}"));
+        Check(Differences("<L <U4 21> <L <F8 0.05> <A \"Z1\">>>", "<L <U2 21> <L <F8 0.05> <A \"Z2\"> <U1 1>>>") == "1 <U4 21> <U2 21>, 2.2 <A \"Z1\"> <A \"Z2\">, 2.3 - <U1 1>"
+              && Differences("<B 0>", "<B 2>") == "0 <B 0x00> <B 0x02>" && Differences(null, "<L>").StartsWith("0 - <L") && Differences("<L <L>>", "<L <A \"\">>").StartsWith("1 <L") && Differences(report.ToString(), report.ToString()) == "",
+              $"two bodies differ in a value, a format, or an item that only one has ({Differences("<L <U4 21> <L <A \"Z1\">>>", "<L <U2 21> <L <A \"Z1\"> <U1 1>>>")})");
 
         string Code(string sml, string? path = null) => ReplyCode.Describe(SecsMessage.Parse(sml), path);
         Check(Code("S2F42 <L <B 2> <L>>") == "HCACK 2 (지금은 할 수 없음)" && Code("S2F34 <B 4>", "0") == "DRACK 4 (없는 VID)" && Code("S2F34 <B 4>", "1") == "DRACK 4 (없는 VID)"
@@ -855,8 +864,7 @@ internal sealed partial class Checks
             };
             EquipmentReply = async e =>
             {
-                if (e.Message.Stream == 12) await Equipment.SendAsync(new SecsMessage(9, 3, false, Item.B(e.Header))); // 모르는 Stream은 S9F3으로 거절하는 장비
-                else if (!await Virtual.HandleAsync(e) && e.Message.ReplyExpected) await e.ReplyAsync(new SecsMessage(e.Message.Stream, 0, false));
+                if (!await Virtual.HandleAsync(e)) await Equipment.SendAsync(VirtualEquipment.Refuse(e));
             };
             checks.OnPrimary(Host, e => Route(e, _hostRun, HostReply));
             checks.OnPrimary(Equipment, e => Route(e, _equipmentRun, EquipmentReply));
@@ -908,7 +916,8 @@ internal sealed partial class Checks
     // 가상 장비(Passive) <-> 가상 호스트(Active). 어느 쪽이든 처리기가 모르는 메시지를 받으면 실패로 센다.
     private sealed class Gem : IAsyncDisposable
     {
-        public Gem(Checks checks)
+        /// <param name="answers">이 메시지에는 가상 장비 대신 이 본문으로 답한다. null이면 S9F5.</param>
+        public Gem(Checks checks, IReadOnlyDictionary<string, Item?>? answers = null)
         {
             int port = FreePort();
             Equipment = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Passive, IpAddress = "127.0.0.1", Port = port, IsEquipment = true, T3 = TimeSpan.FromSeconds(3) });
@@ -921,11 +930,17 @@ internal sealed partial class Checks
                 checks.Check(false, $"{who} has no reply for {e.Message.Name}");
                 if (e.Message.ReplyExpected) await e.ReplyAsync(new SecsMessage(e.Message.Stream, 0, false)); // 보낸 쪽이 T3까지 기다리지 않게
             }
-            checks.OnPrimary(Equipment, e => Handle(e, Virtual.HandleAsync, "virtual equipment"));
+            checks.OnPrimary(Equipment, async e =>
+            {
+                Asked.Enqueue(e.Message);
+                if (answers == null || !answers.TryGetValue(e.Message.Name, out var body)) await Handle(e, Virtual.HandleAsync, "virtual equipment");
+                else if (body == null) await Equipment.SendAsync(new SecsMessage(9, 5, false, Item.B(e.Header)));
+                else await e.ReplyAsync(new SecsMessage(e.Message.Stream, (byte)(e.Message.Function + 1), false, body));
+            });
             checks.OnPrimary(Host, e =>
             {
                 Inbox.Enqueue(e.Message);
-                return Handle(e, virtualHost.HandleAsync, "virtual host");
+                return e.Message.Stream == 9 ? Task.CompletedTask : Handle(e, virtualHost.HandleAsync, "virtual host");
             });
             Equipment.Start();
             Host.Start();
@@ -939,6 +954,12 @@ internal sealed partial class Checks
 
         /// <summary>호스트가 받은 1차 메시지 (받은 순서).</summary>
         public ConcurrentQueue<SecsMessage> Inbox { get; } = new();
+
+        /// <summary>장비가 받은 1차 메시지 (받은 순서).</summary>
+        public ConcurrentQueue<SecsMessage> Asked { get; } = new();
+
+        /// <summary>장비가 이 메시지를 마지막으로 받았을 때의 본문.</summary>
+        public Item? LastBody(string name) => Asked.LastOrDefault(message => message.Name == name)?.Item;
 
         public async ValueTask DisposeAsync()
         {
