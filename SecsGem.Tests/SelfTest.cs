@@ -933,6 +933,7 @@ internal sealed partial class Checks
             checks.OnPrimary(Equipment, async e =>
             {
                 Asked.Enqueue(e.Message);
+                if (Before is { } before && await before(e)) return;
                 if (answers == null || !answers.TryGetValue(e.Message.Name, out var body)) await Handle(e, Virtual.HandleAsync, "virtual equipment");
                 else if (body == null) await Equipment.SendAsync(new SecsMessage(9, 5, false, Item.B(e.Header)));
                 else await e.ReplyAsync(new SecsMessage(e.Message.Stream, (byte)(e.Message.Function + 1), false, body));
@@ -951,6 +952,9 @@ internal sealed partial class Checks
         public HsmsConnection Equipment { get; }
 
         public VirtualEquipment Virtual { get; }
+
+        /// <summary>장비가 받은 메시지를 가상 장비보다 먼저 본다. true를 돌려주면 가상 장비는 답하지 않는다.</summary>
+        public Func<PrimaryMessageEventArgs, Task<bool>>? Before { get; set; }
 
         /// <summary>호스트가 받은 1차 메시지 (받은 순서).</summary>
         public ConcurrentQueue<SecsMessage> Inbox { get; } = new();
