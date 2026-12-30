@@ -259,7 +259,7 @@ foreach (var check in list.Check(IdList.Parse(File.ReadAllText("customer.csv")))
     Console.WriteLine($"{check.Row.Kind} {check.Row.Id}: {check.Note}");
 ```
 
-목록을 주지 않는 장비(S1F0, S9F5)에는 ID를 적어서 묻는다. `ParseIds`는 적은 글(한 줄에 하나나 쉼표로, `10-20`은 그 사이 모두)을, `Parse(table, kind)`는 엑셀에서 복사한 표를 읽는다. `CheckValue`는 값을 기대값(`5`, `ON`, `!=0`, `>=10`, `10~20`)과 견준다.
+목록을 주지 않는 장비(S1F0, S9F5)에는 ID를 적어서 묻는다. `ParseIds`는 적은 글(한 줄에 하나나 쉼표로, `10-20`은 그 사이 모두, 100,000개까지)을, `Parse(table, kind)`는 엑셀에서 복사한 표를 읽는다. `CheckValue`는 값을 기대값(`5`, `ON`, `!=0`, `>=10`, `10~20`)과 견준다.
 
 ```csharp
 var rows = IdList.ParseIds("1-5, 8").Select(id => new IdRow { Kind = IdKind.SV, Id = id }).ToList();
@@ -268,9 +268,9 @@ await new IdList().ReadValuesAsync(host, rows);   // 적은 ID만
 foreach (var row in rows) Console.WriteLine($"SV {row.Id}: {row.Value} {IdList.CheckValue(row).Note}");
 ```
 
-틀린 ID가 하나만 있어도 S1F3을 통째로 거절하는(S9F7) 장비에는 반씩 나눠 다시 물어서 그 ID만 가려낸다.
+값은 메시지 하나에 100개씩 묻고, `progress`를 주면 답을 받은 줄을 그때마다 알린다. 틀린 ID가 하나만 있어도 S1F3을 통째로 거절하는(S9F7) 장비에는 반씩 나눠 다시 물어서 그 ID만 가려낸다.
 
-SECS-GEM_Host에서는 **SVID / ECID / CEID** 화면이다. 그 화면의 [SV, EC 여러 개 확인]은 SVID와 ECID를 여러 개 적어 두고 값을 한 번에, 또는 몇 초마다 읽어서 기대값과 견주는 창이다.
+SECS-GEM_Host에서는 **SVID / ECID / CEID** 화면이다. 그 화면의 [SV, EC 여러 개 확인]은 SVID와 ECID를 여러 개 적어 두고 값을 한 번에, 또는 몇 초마다 읽어서 기대값과 견주는 창이다. `1-10000`처럼 넓게 적고 읽은 뒤 장비에 있는 것, 문제가 있는 것, 바뀐 것만 골라 볼 수 있다.
 
 ## 프로젝트
 

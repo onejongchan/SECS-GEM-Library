@@ -84,6 +84,8 @@ public sealed class IdList
     private static readonly Regex IdRange = new(@"(?<=\d)[ \t]*[-~～∼–][ \t]*(?=\d)", RegexOptions.Compiled);
 
     private readonly Dictionary<IdKind, SecsFormat> _formats = new();
+    private readonly Dictionary<(IdKind, string), IdRow> _byKey = new(); // Rows를 ID로 찾는 표
+    private int _indexed; // Rows에서 _byKey에 넣은 줄의 수. Rows에는 더하기만 한다
 
     /// <summary>기준 목록 파일(CSV)의 열. 순서는 상관없고 모르는 열은 읽지 않는다.</summary>
     public static IReadOnlyList<string> Columns { get; } = new[] { "구분", "ID", "이름", "단위", "형식", "값", "최소", "최대", "기본값", "딸린 VID" };
@@ -142,8 +144,9 @@ public sealed class IdList
     /// <summary>
     /// SV와 EC의 지금 값을 묻는다 (S1F3, S2F13). 목록에 없던 ID면 장비에 있는지도 이것으로 안다.
     /// 틀린 ID가 하나만 있어도 통째로 거절하는 장비에는 반씩 나눠서 다시 물어, 그 ID만 가려낸다 (<see cref="IdRow.Problem"/>).
+    /// 여러 메시지로 나눠 묻는다. progress에는 답을 안 줄들을 그때마다 준다.
     /// </summary>
-    public async Task ReadValuesAsync(HsmsConnection connection, IEnumerable<IdRow> rows, CancellationToken stop = default)
+    public async Task ReadValuesAsync(HsmsConnection connection, IEnumerable<IdRow> rows, CancellationToken stop = default, IProgress<IReadOnlyList<IdRow>>? progress = null)
     {
         foreach (var kind in rows.Where(row => row.Kind is IdKind.SV or IdKind.EC).GroupBy(row => row.Kind))
         {
@@ -167,6 +170,7 @@ public sealed class IdList
                 if (reply?.Item!.Count == part.Length)
                 {
                     for (int i = 0; i < part.Length; i++) SetValue(part[i].Row, reply.Item[i]);
+                    progress?.Report(part.Select(one => one.Row).ToList());
                     answered = true;
                     continue;
                 }
@@ -184,6 +188,7 @@ public sealed class IdList
                 }
                 if (reply?.Item!.Count == 0) SetValue(part[0].Row, L()); // 값의 자리까지 비워서 답하는 장비
                 else part[0].Row.Problem = problem;
+                progress?.Report(new[] { part[0].Row });
                 if (answered || ++refused < MaxRefused) continue;
                 Problems.Add($"{message.Name}: {problem}. ID를 하나씩 물어도 같아서 나머지는 묻지 않음{hint}");
                 foreach (var (row, _) in parts.SelectMany(rest => rest)) row.Problem = $"묻지 않음 (다른 {MaxRefused}개를 모두 거절함)";
@@ -196,10 +201,11 @@ public sealed class IdList
     /// <summary>이 ID의 줄. 목록에 없으면 더한다: 값을 물으면 장비에 있는지 알 수 있다.</summary>
     public IdRow Get(IdKind kind, string id)
     {
+        for (; _indexed < Rows.Count; _indexed++) _byKey.TryAdd(Rows[_indexed].Key, Rows[_indexed]);
         var wanted = new IdRow { Kind = kind, Id = id.Trim() };
-        var row = Rows.Find(r => r.Key == wanted.Key);
-        if (row == null) Rows.Add(row = wanted);
-        return row;
+        if (_byKey.TryGetValue(wanted.Key, out var row)) return row;
+        Rows.Add(wanted);
+        return wanted;
     }
 
     /// <summary>줄마다 판정한다. 기준에만 있는 ID는 끝에 더한다.</summary>
@@ -436,7 +442,7 @@ public sealed class IdList
         .Split(new[] { ',', ';', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Where(part => !IsIdTitle(part));
 
     private static IEnumerable<string> Range(string part) =>
-        part.Split('-') is [var a, var b] && uint.TryParse(a, NumberStyles.None, null, out uint from) && uint.TryParse(b, NumberStyles.None, null, out uint to) && from <= to && to - from < 10000
+        part.Split('-') is [var a, var b] && uint.TryParse(a, NumberStyles.None, null, out uint from) && uint.TryParse(b, NumberStyles.None, null, out uint to) && from <= to && to - from < 100000 // 더 넓으면 잘못 친 것으로 본다
             ? Enumerable.Range(0, (int)(to - from) + 1).Select(i => $"{from + i}")
             : new[] { part };
 

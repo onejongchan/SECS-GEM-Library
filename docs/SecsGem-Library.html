@@ -5,7 +5,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>SecsGem 라이브러리 정리 — 구성, 시나리오 엔진, 장비 구성과 Lot 흐름, 회귀 검사 468개</title>
+<title>SecsGem 라이브러리 정리 — 구성, 시나리오 엔진, 장비 구성과 Lot 흐름, 회귀 검사 470개</title>
 <style>
 @page {
   size: A4;
@@ -68,11 +68,11 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 
 <div class="kicker">SECS-GEM_LIBRARY</div>
 <h1>SecsGem 라이브러리 정리</h1>
-<div class="subtitle">프로젝트 구성, 시나리오 엔진, 장비 구성과 Lot 흐름, 회귀 검사(시뮬레이션) 468개 항목</div>
+<div class="subtitle">프로젝트 구성, 시나리오 엔진, 장비 구성과 Lot 흐름, 회귀 검사(시뮬레이션) 470개 항목</div>
 <table class="meta">
-<tr><th>작성일</th><td>2026-12-30 (통신 로그로 시나리오 만들기, SV와 EC 여러 개 확인 반영)</td></tr>
+<tr><th>작성일</th><td>2026-12-31 (통신 로그로 시나리오 만들기, SV와 EC 여러 개 확인, 수천 개 읽기 반영)</td></tr>
 <tr><th>표준</th><td>SEMI E5 (SECS-II), SEMI E37.1 (HSMS-SS), SEMI E30 (GEM), SEMI E39 (S14 Object Services)</td></tr>
-<tr><th>검사 결과</th><td><code>dotnet run --project SecsGem.SelfTest</code> → 21개 섹션 468개 모두 PASS, <code>ALL PASSED</code> (종료 코드 0)</td></tr>
+<tr><th>검사 결과</th><td><code>dotnet run --project SecsGem.SelfTest</code> → 21개 섹션 470개 모두 PASS, <code>ALL PASSED</code> (종료 코드 0)</td></tr>
 </table>
 
 <nav class="toc">
@@ -83,7 +83,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <li><a href="#s3">라이브러리 SecsGem</a> <span class="d">— 공개 API, 아이템 포맷, 문자열, 메시지·SML, HSMS 연결, 예외·로그</span></li>
 <li><a href="#s4">시험용 GEM 시뮬레이션</a> <span class="d">— 표준 메시지, 가상 장비와 호스트, 시나리오 엔진, 장비 구성과 Lot 흐름, 목록 비교, 프로젝트</span></li>
 <li><a href="#s5">실행 프로그램</a> <span class="d">— SelfTest, Simulator, SECS-GEM_Host·Client</span></li>
-<li><a href="#s6">회귀 검사 468개</a> <span class="d">— 21개 섹션의 검사 하나하나: 보내는 것과 통과 조건</span></li>
+<li><a href="#s6">회귀 검사 470개</a> <span class="d">— 21개 섹션의 검사 하나하나: 보내는 것과 통과 조건</span></li>
 <li><a href="#s7">개발 흐름과 검사 추가</a></li>
 <li><a href="#s8">포함하지 않은 것</a></li>
 </ol>
@@ -98,7 +98,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <tr><th>설비 쪽 오류 보고</th><td><code>IsEquipment = true</code>면 S9F1(모르는 Device ID)·S9F7(깨진 데이터)·S9F9(T3 초과)를 자동으로 보낸다. Host는 회신 대신 S9를 받으면 T3를 기다리지 않고 끝낸다</td></tr>
 <tr><th>환경</th><td>.NET 7 (라이브러리 net7.0, WPF 프로그램 net7.0-windows), C# 11. 라이브러리의 외부 패키지는 log4net 3.3.1 하나</td></tr>
 <tr><th>쓰는 곳</th><td>SECS-GEM_Host(호스트 · 시나리오와 연속 실행, 통신 로그로 시나리오 만들기, 보고서 · 장비의 목록 비교 · 장비 설정과 Job / Lot 진행, 모의 장비 역할도 가능), SECS-GEM_Client(설비, 장비 구성대로 도는 가상 장비들), SecsGem.Simulator, 회귀 검사</td></tr>
-<tr><th>검증</th><td>회귀 검사 21개 섹션 468개. 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다</td></tr>
+<tr><th>검증</th><td>회귀 검사 21개 섹션 470개. 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다</td></tr>
 </table>
 
 <figure>
@@ -128,7 +128,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <text x="632" y="51" font-size="10" fill="#52606d">콘솔 · 종료 코드 0/1</text>
 <rect x="455" y="98" width="200" height="50" rx="6" fill="#eef7f1" stroke="#7fbf95"/>
 <text x="555" y="120" font-weight="bold" fill="#0b4f3c">SecsGem.Tests</text>
-<text x="555" y="138" font-size="10" fill="#52606d">회귀 검사 21개 섹션 · 468개</text>
+<text x="555" y="138" font-size="10" fill="#52606d">회귀 검사 21개 섹션 · 470개</text>
 <rect x="455" y="168" width="200" height="50" rx="6" fill="#eef7f1" stroke="#7fbf95"/>
 <text x="555" y="190" font-weight="bold" fill="#0b4f3c">SecsGem.Simulation</text>
 <text x="555" y="208" font-size="10" fill="#52606d">가상 장비·호스트 · 메시지 · 시나리오 · Lot</text>
@@ -151,7 +151,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <tbody>
 <tr><td><b>SecsGem</b></td><td>클래스 라이브러리<br>net7.0</td><td>log4net 3.3.1</td><td>SECS-II 아이템·메시지, SML 쓰기·읽기, HSMS-SS 연결. Host·Client 프로그램의 통신은 이것 하나로 한다</td></tr>
 <tr><td><b>SecsGem.Simulation</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem</td><td>시험용 GEM 가상 장비·가상 호스트, 표준 메시지 51개 목록, 시나리오 엔진(흐름도 실행·판정·실행 기록, 연속 실행, GEM 기본 점검, 통신 로그로 만들기), 장비의 목록과 기준 비교, 프로젝트 폴더, 장비 구성과 Lot 흐름(호스트 쪽과 장비 쪽). 시뮬레이터와 회귀 검사가 같이 쓰고, SECS-GEM_Host는 거의 모든 화면에, SECS-GEM_Client는 가상 장비 화면에 쓴다</td></tr>
-<tr><td><b>SecsGem.Tests</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem, SecsGem.Simulation</td><td>회귀 검사 21개 섹션 468개</td></tr>
+<tr><td><b>SecsGem.Tests</b></td><td>클래스 라이브러리<br>net7.0</td><td>SecsGem, SecsGem.Simulation</td><td>회귀 검사 21개 섹션 470개</td></tr>
 <tr><td><b>SecsGem.SelfTest</b></td><td>콘솔<br>net7.0</td><td>SecsGem.Tests</td><td>회귀 검사 콘솔 실행기. 실패가 있으면 종료 코드 1</td></tr>
 <tr><td><b>SecsGem.Simulator</b></td><td>WPF<br>net7.0-windows</td><td>SecsGem, Simulation, Tests, CommunityToolkit.Mvvm 8.4.2, Microsoft.Extensions.DependencyInjection 8.0.1</td><td>회귀 테스트 탭(같은 검사를 화면으로)과 시뮬레이터 탭(Host·Equipment 역할로 메시지 주고받기). MVVM + DI</td></tr>
 </tbody>
@@ -174,7 +174,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <tr><td>MessageCatalog.cs</td><td class="r">143</td><td>표준 1차 메시지 51개: 보내는 쪽, 표준 이름, 설명(본문 구조·회신 코드), 예제 SML</td></tr>
 <tr><td>VirtualEquipment.cs</td><td class="r">840</td><td>가상 장비: SV·DV·EC, 이벤트·알람, 리포트, 트레이스, 원격 명령, PP, S14 오브젝트</td></tr>
 <tr><td>VirtualHost.cs</td><td class="r">53</td><td>가상 호스트: 장비가 보내는 표준 메시지에 회신</td></tr>
-<tr><td>IdList.cs</td><td class="r">470</td><td>장비의 SV·DV·EC·CEID·알람 목록과 값을 받아 기준 표, 기대값과 비교 (4.6)</td></tr>
+<tr><td>IdList.cs</td><td class="r">476</td><td>장비의 SV·DV·EC·CEID·알람 목록과 값을 받아 기준 표, 기대값과 비교 (4.6)</td></tr>
 <tr><td>ProjectFolders.cs</td><td class="r">115</td><td>고객사별 프로젝트 폴더: 만들기, 복사, zip으로 내보내기와 가져오기 (4.7)</td></tr>
 <tr class="group"><td colspan="3">SecsGem.Simulation/Scenarios/ — 시나리오 엔진 (4.4)</td></tr>
 <tr><td>Scenario.cs</td><td class="r">171</td><td>시나리오·단계·조건·변수 모델 (단계 종류 6개, 다음·실패 경로, 중단점)</td></tr>
@@ -207,7 +207,7 @@ figcaption { font-size: 8pt; color: #627d98; text-align: center; margin-top: 3pt
 <tr class="group"><td colspan="3">SecsGem.Tests/ · SecsGem.SelfTest/ — 회귀 검사</td></tr>
 <tr><td>SelfTest.cs</td><td class="r">1080</td><td>섹션 목록(<code>SelfTest.All</code>)과 검사 메서드(<code>Checks</code>)</td></tr>
 <tr><td>SelfTest.Lots.cs</td><td class="r">743</td><td>Lot 흐름의 검사 메서드 (6.15~6.21)</td></tr>
-<tr><td>SelfTest.Lists.cs, SelfTest.Suites.cs, SelfTest.Projects.cs</td><td class="r">294</td><td>목록 비교(6.8), 연속 실행(6.11), 프로젝트(6.14)의 검사 메서드</td></tr>
+<tr><td>SelfTest.Lists.cs, SelfTest.Suites.cs, SelfTest.Projects.cs</td><td class="r">307</td><td>목록 비교(6.8), 연속 실행(6.11), 프로젝트(6.14)의 검사 메서드</td></tr>
 <tr><td>SelfTest.Logs.cs</td><td class="r">305</td><td>통신 로그 읽기(6.12)와 로그로 만든 시나리오(6.13)의 검사 메서드</td></tr>
 <tr><td>Program.cs</td><td class="r">22</td><td>콘솔 실행기: 섹션마다 PASS/FAIL 출력, 종료 코드</td></tr>
 <tr class="group"><td colspan="3">SecsGem.Simulator/ — WPF</td></tr>
@@ -723,7 +723,7 @@ S1F3 W
 <li><b>기준과 다른 것</b>: 장비에 없는 ID, 이름, 단위, 형식, EC의 값, 최소, 최대, 기본값, 이벤트에 딸린 VID. 예: <code>형식 다름 (기준 A[20])</code>. SV의 값은 늘 바뀌므로 비교하지 않는다. 기준에 없는 ID는 알리기만 한다.</li>
 <li><b>기준이 없어도 찾는 것</b>: 같은 ID가 두 번, 이름 없는 ID, 최소와 최대를 벗어난 EC 값, 이벤트에 딸렸는데 목록에 없는 VID.</li>
 <li><b>목록을 주지 않는 장비</b>: 까닭을 적고(<code>S1F11: S9F5 (모르는 Function)</code>) 나머지를 계속 읽는다. ID를 적어서 물으면 값이 오는지로 장비에 있는지 안다. 목록을 받지 못한 종류는 틀렸다고 하지 않고 "확인 못 함"으로 둔다.</li>
-<li><b>적은 ID의 값만 묻기</b>(<code>ParseIds</code>, <code>ReadValuesAsync</code>): 한 줄에 하나나 쉼표로 적고, <code>10-20</code>은 그 사이 모두다. 메시지 하나에 100개까지 묻는다. 틀린 ID가 하나만 있어도 통째로 거절하는 장비(S9F7, S9F11, 빈 <code>&lt;L&gt;</code>)에는 반씩 나눠 다시 물어서 그 ID만 가려낸다. 하나도 답하지 않으면 10개까지만 묻고 "ID 형식이 다를 수 있음"이라고 알린다.</li>
+<li><b>적은 ID의 값만 묻기</b>(<code>ParseIds</code>, <code>ReadValuesAsync</code>): 한 줄에 하나나 쉼표로 적고, <code>10-20</code>은 그 사이 모두다(100,000개까지). 메시지 하나에 100개까지 묻고, 답을 받은 줄은 그때마다 <code>progress</code>로 알린다. 틀린 ID가 하나만 있어도 통째로 거절하는 장비(S9F7, S9F11, 빈 <code>&lt;L&gt;</code>)에는 반씩 나눠 다시 물어서 그 ID만 가려낸다. 하나도 답하지 않으면 10개까지만 묻고 "ID 형식이 다를 수 있음"이라고 알린다.</li>
 <li><b>기대값</b>(<code>CheckValue</code>): <code>5</code>, <code>ON</code>, <code>!=0</code>, <code>&gt;=10</code>, <code>10~20</code>. 어긋나면 얼마나 벗어났는지 적는다("상한보다 0.5 높음"). 기준 목록에도 기대값 열을 둘 수 있고, 그러면 SV의 값도 비교한다.</li>
 </ul>
 
@@ -745,7 +745,7 @@ S1F3 W
 <table>
 <thead><tr><th style="width:14%">탭</th><th>하는 일</th></tr></thead>
 <tbody>
-<tr><td>회귀 테스트</td><td>콘솔과 같은 468개 검사를 화면으로 돌린다. <b>전체 실행</b> 또는 섹션 앞 <b>▶</b>(그 섹션만). 끝나면 통과한 섹션은 접히고 실패한 섹션은 펼쳐져 ✘ 표시된 검사가 보인다. 오른쪽 실행 로그는 콘솔 출력과 같다. 검사는 빈 포트를 쓰므로 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다</td></tr>
+<tr><td>회귀 테스트</td><td>콘솔과 같은 470개 검사를 화면으로 돌린다. <b>전체 실행</b> 또는 섹션 앞 <b>▶</b>(그 섹션만). 끝나면 통과한 섹션은 접히고 실패한 섹션은 펼쳐져 ✘ 표시된 검사가 보인다. 오른쪽 실행 로그는 콘솔 출력과 같다. 검사는 빈 포트를 쓰므로 시뮬레이터 탭이 접속 중이어도 돌릴 수 있다</td></tr>
 <tr><td>시뮬레이터</td><td>역할(Host/Equipment)·모드(Active/Passive)·IP·Port·Device ID를 고르고 시작. 왼쪽 표준 메시지 목록(지금 역할이 보내는 것만, SxFy·이름·설명으로 검색)에서 골라 SML을 고쳐 보낸다. 받은 메시지에는 역할에 따라 가상 장비나 가상 호스트가 자동 회신한다. 자동 회신이 모르는 W-bit 메시지는 "회신 대기"로 두고 직접 쓴 회신을 보낼 수 있다. Equipment 역할에서는 가상 장비 상태와 알람 발생/해제·이벤트 보고 버튼이 나온다</td></tr>
 </tbody>
 </table>
@@ -771,7 +771,7 @@ S1F3 W
 <tr><td>장비 구성의 장비들</td><td>장비마다 따로 연결한다(<code>LineHost</code>). 모드, IP, Port는 장비 설정에 적은 대로이고, 견본은 Active 127.0.0.1의 5001, 5002(SAW + VISION)와 5003(장비 하나)이다. 위의 기본 연결과 별개라 함께 써도 된다</td><td>가상 장비 탭. Host가 연 프로젝트에서 장비 구성을 읽어 장비마다 <code>GemEquipment</code> 하나를 만든다. VID, 이벤트, 원격 명령은 그 구성에서 오고 공정은 <code>VirtualLine</code>이 돌린다. 장비마다 탭이 하나씩 있어 SV와 로그를 본다. 예전 장비(<code>gem.json</code>)는 Equipment 탭에 그대로 있다</td></tr>
 <tr><td>보내기</td><td>시나리오의 송신 단계(저장한 메시지 설정에 변수를 채워). 수동 송신과 SVID / ECID / CEID는 [보낼 곳]에서 기본 연결이나 연결한 장비를 고른다. 수동 송신 화면은 SML 편집기 → <code>Item.Parse</code> → <code>SendAsync</code>이고, 왼쪽 표준 메시지 목록은 호스트가 보내는 41개를 스트림별로 묶어 보여 주고 SxFy·이름·설명으로 찾는다. 고르면 S·F·W·본문이 채워진다(S1F3, S2F13, S2F33, S2F35, S2F37, S2F41은 예전 Host 템플릿 본문 그대로)</td><td><code>GemEquipment</code>가 제어·공정 상태, SV·EC(gem.json), 이벤트 S6F11, 알람 S5F1, 터미널 S10F1을 <code>Item</code>으로 만든다</td></tr>
 <tr><td>받은 1차 메시지</td><td>시나리오가 실행 중이면 시나리오로(4.4 회신 짝짓기). 그 밖에는 자동 회신을 켠 메시지 설정으로, 없으면 표준 회신으로 답한다. Host 역할의 표준 회신: S1F1, S1F13, S2F17, S2F25, S5F1·F9·F11·F15, S6F1·F3·F5·F9·F11·F13, S7F1·F3·F5·F27, S10F1. 그 밖은 SxF0. Equipment 역할은 가상 장비(4.2)가 회신</td><td>S1F1·F3·F11·F13·F15·F17·F21·F23, S2F13·F15·F17·F29·F31·F33·F35·F37·F41, S5F3·F5·F7, S10F3·F5에 GEM 규칙대로 회신. 모르는 Stream은 S9F3, 모르는 Function은 S9F5, 본문 형식 오류는 S9F7</td></tr>
-<tr><td>로그</td><td colspan="2">log4net. 루트 로거에 붙인 <code>UiLogAppender</code>가 파일과 같은 줄을 화면 로그에 보여 준다. <code>SecsGem</code> 로거를 DEBUG로 두어 라이브러리의 SEND/RECV SML도 남는다. 파일: Host <code>logs\yyyy-MM-dd.log</code>, Client <code>Logs\SECS_yyyyMMdd.log</code></td></tr>
+<tr><td>로그</td><td colspan="2">log4net. 루트 로거에 붙인 <code>UiLogAppender</code>가 파일과 같은 줄을 화면 로그에 보여 준다. <code>SecsGem</code> 로거를 DEBUG로 두어 라이브러리의 SEND/RECV SML도 남는다. Host의 화면에는 메시지 하나를 1,000줄까지만 보이고, 전체는 파일에 있다. 파일: Host <code>logs\yyyy-MM-dd.log</code>, Client <code>Logs\SECS_yyyyMMdd.log</code></td></tr>
 </tbody>
 </table>
 <h4>SECS-GEM_Host 시나리오 시뮬레이터</h4>
@@ -803,8 +803,8 @@ S1F3 W
 </tbody>
 </table>
 <p class="small">실행은 연결된(SELECTED) 뒤에만 시작하고, 아직이면 이유를 알린다. 수신 대기나 지연으로 시작하는 시나리오는 연결되기 전에도 시작할 수 있다. 수신 대기에 조건을 추가하면 회신은 결과 코드 0, S6F11은 CEID(<code>{2}</code>)로 채워진다. CEID 값은 이전 실행에서 받은 것이고, 없으면 비워 두어 [검사]가 알린다.</p>
-<p>MVVM(CommunityToolkit.Mvvm) + DI(Microsoft.Extensions.DependencyInjection): 서비스 <code>ProjectStore</code>(JSON 저장), <code>SecsSession</code>(연결과 역할, 받은 메시지를 실행 중인 시나리오나 기본 회신으로), <code>Navigator</code>, <code>IDialogs</code>와 화면마다 뷰모델 하나를 싱글턴으로 등록한다. 화면의 끌기, 키, 스크롤은 <code>Views/</code>의 behavior(Microsoft.Xaml.Behaviors.Wpf)가, 기호와 색은 컨버터가 맡고 코드 비하인드는 비워 둔다. 프로젝트 폴더(4.7)에 <code>messages\</code>, <code>scenarios\</code>, <code>suites\</code>, <code>runs\RUN-###.json</code>, <code>suiteruns\SUITERUN-###.json</code>, <code>settings.json</code>으로, 장비 구성과 Job은 <code>lines\</code>, <code>jobs\</code>, 결과는 <code>jobruns\JOBRUN-###.json</code>(통신 로그는 <code>jobruns\log\</code>)으로 저장하고, 지운 것은 <code>deleted\</code>로 옮긴다. 프로젝트를 바꾸면 그 폴더로 서비스와 창을 새로 만들고 앞의 것은 닫는다. 새 프로젝트에는 GEM 기본 점검(시나리오 13개를 묶은 연속 실행), 예제 시나리오 5개(GEM 초기화, 공정 시작 확인, 레시피 전송, Kerf Check End와 그 장비 쪽 모의 응답), 이들이 쓰는 메시지 설정 34개, 장비 구성 둘(SAW + VISION, 장비 하나), Job 하나(JOB-001)가 들어 있다. 서비스 <code>LineSession</code>이 장비 구성의 연결들을 맡는다. 예전 버전으로 만든 프로젝트에는 처음 열 때 GEM 기본 점검과 견본을 더한다. 있던 것은 바꾸지 않는다.</p>
-<p class="small">Host 두 개를 한 PC에서 Equipment 역할(모의 장비)과 Host 역할로 연결해 UI 자동화로 확인했다(49개). Kerf 0.053이면 FAIL, 문제 단계 05, "상한보다 0.003 높음". 장비 쪽 단계를 저장한 "정상" 메시지 설정으로 바꿔 0.046이면 PASS. 실행 이력 비교 KerfWidth 0.053 → 0.046 (-0.007), IF를 이전 실행값으로 확인, 가상 장비를 상대로 GEM 초기화, 공정 시작 확인, 레시피 전송 PASS, 한 단계와 중지, 단계 추가(거짓 쪽 포함)와 검사, 메시지 설정 만들기와 저장, 수동 송신 S1F3, SVID 조회, 환경 설정 저장, WPF 바인딩 오류 없음. 흐름 편집은 Host 프로그램 안에서 키, 메뉴, 마우스로 끌어 놓기, 편집 취소, 번호가 바뀐 이력을 따로 확인했다(155개). 연속 실행과 보고서, 목록 읽기와 기준 비교, 프로젝트 만들기·복사·전환과 가져오기, 자동 회신, 두 실행의 항목 비교, 실행 중에 닫을 때 묻기, 통신 로그로 양쪽 시나리오를 만들어 실행하고 로그와 비교하기, SV와 EC 여러 개 확인(거절하는 장비, 끊겼다가 다시 연결, 시나리오를 돌리면서 읽기)도 같은 방법으로 확인했다.</p>
+<p>MVVM(CommunityToolkit.Mvvm) + DI(Microsoft.Extensions.DependencyInjection): 서비스 <code>ProjectStore</code>(JSON 저장), <code>SecsSession</code>(연결과 역할, 받은 메시지를 실행 중인 시나리오나 기본 회신으로), <code>Navigator</code>, <code>IDialogs</code>와 화면마다 뷰모델 하나를 싱글턴으로 등록한다. 화면의 끌기, 키, 스크롤은 <code>Views/</code>의 behavior(Microsoft.Xaml.Behaviors.Wpf)가, 기호와 색은 컨버터가 맡고 코드 비하인드는 비워 둔다. 줄이 수천 개인 표 둘(SVID / ECID / CEID, SV와 EC 여러 개 확인)은 <code>BigTable</code>이다. WPF의 <code>DataGrid</code>는 원격 지원이나 화면 읽기 프로그램이 켜져 있으면 스크롤할 때마다 칸을 하나하나 Windows에 알리느라 멈추는데, 이 표는 줄마다 한 번만 알린다. 프로젝트 폴더(4.7)에 <code>messages\</code>, <code>scenarios\</code>, <code>suites\</code>, <code>runs\RUN-###.json</code>, <code>suiteruns\SUITERUN-###.json</code>, <code>settings.json</code>으로, 장비 구성과 Job은 <code>lines\</code>, <code>jobs\</code>, 결과는 <code>jobruns\JOBRUN-###.json</code>(통신 로그는 <code>jobruns\log\</code>)으로 저장하고, 지운 것은 <code>deleted\</code>로 옮긴다. 프로젝트를 바꾸면 그 폴더로 서비스와 창을 새로 만들고 앞의 것은 닫는다. 새 프로젝트에는 GEM 기본 점검(시나리오 13개를 묶은 연속 실행), 예제 시나리오 5개(GEM 초기화, 공정 시작 확인, 레시피 전송, Kerf Check End와 그 장비 쪽 모의 응답), 이들이 쓰는 메시지 설정 34개, 장비 구성 둘(SAW + VISION, 장비 하나), Job 하나(JOB-001)가 들어 있다. 서비스 <code>LineSession</code>이 장비 구성의 연결들을 맡는다. 예전 버전으로 만든 프로젝트에는 처음 열 때 GEM 기본 점검과 견본을 더한다. 있던 것은 바꾸지 않는다.</p>
+<p class="small">Host 두 개를 한 PC에서 Equipment 역할(모의 장비)과 Host 역할로 연결해 UI 자동화로 확인했다(49개). Kerf 0.053이면 FAIL, 문제 단계 05, "상한보다 0.003 높음". 장비 쪽 단계를 저장한 "정상" 메시지 설정으로 바꿔 0.046이면 PASS. 실행 이력 비교 KerfWidth 0.053 → 0.046 (-0.007), IF를 이전 실행값으로 확인, 가상 장비를 상대로 GEM 초기화, 공정 시작 확인, 레시피 전송 PASS, 한 단계와 중지, 단계 추가(거짓 쪽 포함)와 검사, 메시지 설정 만들기와 저장, 수동 송신 S1F3, SVID 조회, 환경 설정 저장, WPF 바인딩 오류 없음. 흐름 편집은 Host 프로그램 안에서 키, 메뉴, 마우스로 끌어 놓기, 편집 취소, 번호가 바뀐 이력을 따로 확인했다(155개). 연속 실행과 보고서, 목록 읽기와 기준 비교, 프로젝트 만들기·복사·전환과 가져오기, 자동 회신, 두 실행의 항목 비교, 실행 중에 닫을 때 묻기, 통신 로그로 양쪽 시나리오를 만들어 실행하고 로그와 비교하기, SV와 EC 여러 개 확인(거절하는 장비, 끊겼다가 다시 연결, 시나리오를 돌리면서 읽기, 5,000~50,000개를 읽을 때 화면이 멈추는 시간)도 같은 방법으로 확인했다.</p>
 <p class="small">적용 후 두 프로그램을 한 PC에서 서로 연결해 통신 확립, ON-LINE 전환과 S6F11, S1F3·S2F13 조회, S2F41 원격 명령, S9F3·S9F7, 알람 S5F1, 터미널 S10F1, 끊고 다시 연결, 종료까지 확인했다. 예제 시나리오는 가상 장비의 번호로 되어 있어 SECS-GEM_Client에서는 고쳐 써야 한다. GEM 초기화는 VID 3, 4, 8이 없어 <code>DRACK 4 (없는 VID)</code>로 FAIL이고, 메시지 설정의 VID와 CEID를 Client의 <code>gem.json</code> 번호로 바꾸면 PASS다. 레시피 전송은 Client에 Stream 7이 없어 <code>S9F3 (모르는 Stream)</code>으로 바로 끝난다.</p>
 
 <h4>통신 로그로 시나리오 만들기</h4>
@@ -820,10 +820,11 @@ S1F3 W
 <h4>SV, EC 여러 개 확인</h4>
 <ol>
 <li><b>SVID / ECID / CEID</b> 화면에서 [SV, EC 여러 개 확인]을 누른다. 창이 따로 열리므로 다른 화면을 쓰거나 시나리오를 돌리면서 볼 수 있다.</li>
-<li>왼쪽의 <b>SVID</b>와 <b>ECID</b> 칸에 번호를 적는다. 한 줄에 하나나 쉼표로 적고, <code>10-20</code>은 그 사이 모두다. 엑셀에서 이름이나 기대값까지 열 이름과 함께 복사해 붙여 넣어도 된다. 목록 화면에서는 줄을 고르고(Ctrl이나 Shift로 여러 줄) 오른쪽 클릭 → [고른 SV, EC를 여러 개 확인 창에 넣기].</li>
-<li>[읽기](F5)를 누른다. 이름은 S1F11과 S2F29로 연결마다 한 번, 값은 S1F3과 S2F13으로 묻는다. [계속 읽기]를 켜면 적은 초마다 다시 묻고, 바뀐 값은 노랗게 되며 이전 값과 바뀐 시각이 나온다.</li>
+<li>왼쪽의 <b>SVID</b>와 <b>ECID</b> 칸에 번호를 적는다. 한 줄에 하나나 쉼표로 적고, <code>10-20</code>은 그 사이 모두다. <code>1-10000</code>처럼 넓어도 된다. 엑셀에서 이름이나 기대값까지 열 이름과 함께 복사해 붙여 넣어도 된다. 목록 화면에서는 줄을 고르고(Ctrl이나 Shift로 여러 줄) 오른쪽 클릭 → [고른 SV, EC를 여러 개 확인 창에 넣기].</li>
+<li>[읽기](F5)를 누른다. 이름은 S1F11과 S2F29로 연결마다 한 번, 값은 S1F3과 S2F13으로 묻는다. 오래 걸리면 "읽는 중 1,200 / 5,000"이 나오고 받은 값부터 보인다. [계속 읽기]를 켜면 적은 초마다 다시 묻고, 바뀐 값은 노랗게 되며 이전 값과 바뀐 시각이 나온다.</li>
 <li>어떤 값이어야 하는지 알면 <b>기대값</b>에 적는다. <b>판정</b>에 "일치"나 무엇이 다른지가 나온다. 여러 줄을 붙여 넣으면 그 줄부터 아래로 채워진다.</li>
-<li>[CSV로 내보내기]는 보낼 곳, 읽은 시각, 값과 판정을 표로 저장한다. 적은 ID, 기대값, 간격, ID 형식은 프로젝트에 남아서 다음에 열 때 그대로 있다.</li>
+<li>표 위에서 볼 줄을 고른다. <b>문제만</b>은 판정이 맞지 않은 줄, <b>있는 것만</b>은 장비가 값을 준 줄, <b>바뀐 것만</b>은 읽는 동안 한 번이라도 바뀐 줄이다. <b>찾기</b>는 ID, 이름, 판정에서 찾는다. 몇 줄만 보여도 [읽기]는 적은 ID를 모두 묻는다.</li>
+<li>[CSV로 내보내기]는 표에 보이는 줄의 값과 판정을 보낼 곳, 읽은 시각과 함께 저장한다. 적은 ID, 기대값, 간격, ID 형식은 프로젝트에 남아서 다음에 열 때 그대로 있다.</li>
 </ol>
 <table style="break-inside: avoid">
 <thead><tr><th style="width:34%">판정</th><th>뜻과 할 일</th></tr></thead>
@@ -837,6 +838,17 @@ S1F3 W
 </tbody>
 </table>
 <p>모두 없다고 하거나 모두 거절하면 ID의 형식이 장비와 다른 경우가 많다. [ID 형식]에서 사양서에 적힌 것(U2, U4, A 등)을 고르고 다시 읽는다. 묻기만 하므로 EC의 값은 바뀌지 않는다. DV는 이벤트가 날 때만 값이 있어서 이 창에 넣지 않는다.</p>
+
+<h4>수천 개를 확인할 때</h4>
+<table style="break-inside: avoid">
+<thead><tr><th style="width:34%">하려는 일</th><th>방법</th></tr></thead>
+<tbody>
+<tr><td>장비에 어떤 ID가 있는지 찾는다</td><td><code>1-10000</code>처럼 넓게 적고 [읽기], <b>있는 것만</b>. 없는 ID를 적은 목록에서 빼려면 기대값을 적기 전에 <b>문제만</b>을 켜고 Ctrl+A, Delete</td></tr>
+<tr><td>고객사가 준 표와 맞는지 본다</td><td>엑셀에서 ID, 이름, 기대값을 열 이름과 함께 복사해 SVID 칸에 붙여 넣고 [읽기], <b>문제만</b>. 이름, 단위, 형식, 딸린 VID까지 견주려면 SVID / ECID / CEID 화면의 [기준 목록]을 쓴다</td></tr>
+<tr><td>장비가 움직일 때 무엇이 바뀌는지 찾는다</td><td>[계속 읽기]를 켜고 장비를 움직인 뒤 <b>바뀐 것만</b>. 장비에 없는 ID는 처음 한 번만 묻는다</td></tr>
+<tr><td>오래 지켜본다</td><td>필요한 ID만 남기고 [계속 읽기]. 수천 개를 몇 초마다 물으면 장비가 그만큼 바쁘고, 5,000개를 3초마다 읽으면 로그 파일이 한 시간에 180 MB쯤 된다. 장비가 스스로 보내게 하려면 수동 송신에서 S2F23(트레이스)을 보내거나 리포트를 이벤트에 연결한다. 이때 값은 S6F1, S6F11로 오고 로그에서 본다</td></tr>
+</tbody>
+</table>
 
 <h4>다른 장비에 맞추기: 장비 설정</h4>
 <ol>
@@ -913,7 +925,7 @@ S1F3 W
 <p>실제 장비를 쓸 때는 Job에 실제 Magazine ID와 Strip ID를 적는다. 읽힌 ID가 Job에 없으면 문제로 남고 명령을 보내지 않는다.</p>
 <p class="small">Host와 Client를 한 PC에서 연결해 UI 자동화로 확인했다: 견본 둘(SAW + VISION은 Lot 두 개가 겹쳐 돈다), 장비 셋(DA, OVEN, TESTER)과 Wire Bonder 하나로 새로 적은 구성을 각각 Job 끝까지(PASS), 위의 오류 넣기를 하나씩, 명령 거절 뒤 [명령 보내기], Client 두 개가 장비를 나눠 맡고 [도착]으로 넘기며 도중에 연결을 끊었다가 잇기, 연결한 채로 리포트를 고쳐 다시 보내기와 없는 VID의 거절, Job 편집과 저장, 지난 결과와 CSV, 도는 중에 프로그램 닫기, [장비에서 읽기]로 표가 빈 장비를 채워서 연결하고 이벤트 받기. 장비 설정 화면은 Host 프로그램 안에서 따로 확인했다(151개, VID 3,000개와 이벤트 800개를 읽는 것까지). 실제 장비에는 아직 연결해 보지 않았다.</p>
 
-<h2 id="s6">6. 회귀 검사 468개</h2>
+<h2 id="s6">6. 회귀 검사 470개</h2>
 <p>검사는 <code>SecsGem.Tests/SelfTest.cs</code>에 있고(목록, 연속 실행, 통신 로그, 프로젝트, Lot 흐름의 검사 메서드는 <code>SelfTest.*.cs</code>), 콘솔(SecsGem.SelfTest)과 시뮬레이터의 회귀 테스트 탭이 같은 검사를 돌린다. 기능을 고칠 때마다 돌려 이전 기능이 그대로인지 확인하는 용도다.</p>
 <div class="stats">
 <div class="stat"><div class="v">22</div><div class="k">format bytes</div></div>
@@ -923,7 +935,7 @@ S1F3 W
 <div class="stat"><div class="v">8</div><div class="k">HSMS active side</div></div>
 <div class="stat"><div class="v">58</div><div class="k">SxFy catalog</div></div>
 <div class="stat"><div class="v">66</div><div class="k">GEM behavior</div></div>
-<div class="stat"><div class="v">28</div><div class="k">lists</div></div>
+<div class="stat"><div class="v">30</div><div class="k">lists</div></div>
 <div class="stat"><div class="v">27</div><div class="k">scenarios</div></div>
 <div class="stat"><div class="v">22</div><div class="k">flowchart editing</div></div>
 <div class="stat"><div class="v">11</div><div class="k">several in a row</div></div>
@@ -950,7 +962,7 @@ S1F3 W
 <tr><td>6.5</td><td>HSMS: active side -&gt; hand-written equipment</td><td class="r">8</td><td>Active 쪽 Select.req 바이트, Linktest 주기, T6, T5, 상관없는 S9, Separate</td><td>손으로 만든 설비(TCP 리스너)</td></tr>
 <tr><td>6.6</td><td>SxFy catalog: every message gets its reply</td><td class="r">58</td><td>표준 메시지 51개를 보내는 쪽 역할로 전부 보내 회신 SxF(y+1), 회신 코드의 뜻</td><td>가상 장비 ↔ 가상 호스트</td></tr>
 <tr><td>6.7</td><td>GEM: virtual equipment behavior</td><td class="r">66</td><td>회신 값·ACK 코드, 이벤트·알람 보고와 그 순서, 트레이스, 원격 명령에 따른 상태, PP, S14</td><td>호스트에서 SML로 보내고 회신과 받은 보고 확인</td></tr>
-<tr><td>6.8</td><td>Lists: SVs, DVs, ECs, events and alarms against a reference</td><td class="r">28</td><td>장비의 목록과 값 읽기, 기준 표 읽기, 다른 점 찾기, 목록을 주지 않는 장비, 적은 ID와 기대값, 질문을 거절하는 장비</td><td>가상 장비에 묻고, 답을 바꿔 다시 묻기</td></tr>
+<tr><td>6.8</td><td>Lists: SVs, DVs, ECs, events and alarms against a reference</td><td class="r">30</td><td>장비의 목록과 값 읽기, 기준 표 읽기, 다른 점 찾기, 목록을 주지 않는 장비, 적은 ID와 기대값, 질문을 거절하는 장비</td><td>가상 장비에 묻고, 답을 바꿔 다시 묻기</td></tr>
 <tr><td>6.9</td><td>Scenarios: flowchart runner, host and equipment</td><td class="r">27</td><td>비교·계산·항목 경로·회신 코드, 시나리오 실행(송신·수신 짝짓기, 판정, 분기, 반복, 시간 초과), 장비 역할 시나리오와 호스트 시나리오, 중단점·중지, 실행 전 검사, JSON</td><td>가상 장비·가상 호스트와 시나리오 실행기</td></tr>
 <tr><td>6.10</td><td>Scenarios: editing the flowchart</td><td class="r">22</td><td>넣기·옮기기·지우기·붙여넣기 뒤의 선과 번호, {번호:경로} 따라 고치기, 예전 실행의 단계 찾기</td><td>단계 7개짜리 흐름도를 고친 모양을 글로 비교, 무작위로 4,800번 고치기</td></tr>
 <tr><td>6.11</td><td>Scenarios: several in a row, and the basic GEM check</td><td class="r">11</td><td>연속 실행의 순서, 반복, 입력값, 멈추기와 중지. GEM 기본 점검이 ID를 몰라도 통과하고 흔적을 남기지 않는지</td><td>GEM 기본 점검을 가상 장비에 두 번 돌리기, 작은 시나리오들을 섞어 돌리기</td></tr>
@@ -1281,8 +1293,8 @@ S1F3 W
 </tbody>
 </table>
 
-<h3 class="sec">6.8 Lists: SVs, DVs, ECs, events and alarms against a reference — 28개</h3>
-<p>앞 13개는 표와 적은 글을 읽고 판정하기만 한다. 나머지는 가상 장비(4.2)에 물어서 받은 목록을 비교한다. 19번부터는 일부 메시지에 가상 장비 대신 정해 둔 본문이나 S9F5로 답한다. 비교한 검사의 이름 뒤 괄호에는 찾은 다른 점이 붙어 출력된다.</p>
+<h3 class="sec">6.8 Lists: SVs, DVs, ECs, events and alarms against a reference — 30개</h3>
+<p>앞 14개는 표와 적은 글을 읽고 판정하기만 한다. 나머지는 가상 장비(4.2)에 물어서 받은 목록을 비교한다. 20번부터는 일부 메시지에 가상 장비 대신 정해 둔 본문이나 S9F5로 답한다. 비교한 검사의 이름 뒤 괄호에는 찾은 다른 점이 붙어 출력된다.</p>
 <table>
 <thead><tr><th>#</th><th style="width:33%">검사 이름</th><th style="width:33%">읽는 것 / 하는 일</th><th>통과 조건</th></tr></thead>
 <tbody>
@@ -1293,27 +1305,29 @@ S1F3 W
 <tr><td class="n">5</td><td class="name">and so is an unknown word (FormatException)</td><td>구분 열에 <code>?</code></td><td>"3번째 줄의 구분 '?' …"</td></tr>
 <tr><td class="n">6</td><td class="name">the reasons say what to correct</td><td>3~5번의 오류 글</td><td>위의 글로 시작한다</td></tr>
 <tr><td class="n">7</td><td class="name">typed IDs: lines, commas, ranges, and the column name copied with them (10 11 12 20 21 22)</td><td>여러 줄에 적은 <code>SVID</code>, <code>0001</code>, <code>2, 3;4</code>, <code>10-12 20 ~ 22</code>, <code>9-7 LOT</code></td><td>열 이름은 빼고 범위는 푼다. 거꾸로 적은 <code>9-7</code>과 <code>LOT</code>은 그대로 ID 하나</td></tr>
-<tr><td class="n">8</td><td class="name">taking IDs out leaves the other ranges as they were typed</td><td><code>1, 2</code>와 <code>10-13, 30-31</code>에서 02와 11을 뺀다</td><td><code>1</code>, <code>10</code>, <code>12</code>, <code>13</code>, <code>30-31</code></td></tr>
-<tr><td class="n">9</td><td class="name">a pasted table: its own column names tell the ID and the kind, or the box it went into (EC 200 TimeFormat=1 / SV 8 Temp=)</td><td>SVID 칸에 붙여 넣은 표 둘: <code>번호, ECID (DEC), 설명, 값, 설정값</code>과 <code>ID, 이름</code></td><td>앞의 표는 EC 200, 기대값 1. 뒤의 표는 SV 8</td></tr>
-<tr><td class="n">10</td><td class="name">without them: the ID and its name or expected value, or nothing but IDs (...)</td><td><code>1 Clock</code>, <code>8 10</code>인 표와 번호만 있는 표</td><td>이름 Clock, 기대값 10. 번호만 있으면 모두 ID</td></tr>
-<tr><td class="n">11</td><td class="name">expected values: equal, limits, ranges and not equal ()</td><td>값과 기대값 16쌍. <code>5</code>와 <code>5.0</code>, <code>T</code>와 <code>TRUE</code>, <code>10</code>과 <code>&gt;=10</code>, <code>20.5</code>와 <code>10~20</code>, <code>ON</code>과 <code>!=ON</code> 등</td><td>맞으면 "일치", 아니면 "상한보다 0.5 높음", "값이 다름" 등. 기대값이 빈칸이면 판정하지 않는다</td></tr>
-<tr><td class="n">12</td><td class="name">an ID that is not there and a value out of its limits fail whatever is expected, and one not read yet is not judged</td><td>장비에 없는 ID, 최소 1과 최대 8에 값 9(기대값도 9), 아직 읽지 않은 ID</td><td>"장비에 없음", "값이 범위(1~8) 밖", 판정 없음</td></tr>
-<tr><td class="n">13</td><td class="name">a row is saved with only what it holds</td><td>ID와 기대값만 있는 줄을 JSON으로 저장하고 읽는다</td><td>종류, ID, 기대값만 적히고 읽으면 같다</td></tr>
-<tr><td class="n">14</td><td class="name">connected</td><td>가상 장비와 호스트</td><td>통신 확립</td></tr>
-<tr><td class="n">15</td><td class="name">all five lists are read (SV:10 DV:3 EC:4 CE:11 Alarm:3), and the virtual equipment has nothing wrong in them</td><td>S1F11, S1F21, S2F29, S1F23, S5F5와 S1F3, S2F13</td><td>종류마다 수가 맞고 문제 0개</td></tr>
-<tr><td class="n">16</td><td class="name">with names, units, limits, linked VIDs and the values of SVs and ECs</td><td>SV 8, EC 202, CEID 321, 알람 1, DV 100</td><td>ChamberTemperature degC F4, EC는 최소 0 · 기본값 25 · 값 25, 딸린 VID 100과 101, 알람 해제, DV는 값이 없다</td></tr>
-<tr><td class="n">17</td><td class="name">a list compared with its own export matches, whatever the SVs are now</td><td>받은 목록을 CSV로 만들어 기준으로 쓰고, 레시피를 바꾼 뒤 다시 읽는다</td><td>모든 줄이 "일치"</td></tr>
-<tr><td class="n">18</td><td class="name">each difference is named with what the reference says (...)</td><td>기준의 이름, 단위, 형식, EC 값, 최대, 딸린 VID를 하나씩 고치고, SV 8과 9에 기대값 <code>0~1000</code>과 <code>&gt;1000</code>을 적고, 한 줄을 빼고, 없는 SV 77을 더한다</td><td>고친 줄마다 "무엇 다름 (기준 …)", 뺀 줄은 "기준에 없음", 77은 "장비에 없음". SV 9는 "값 다름". <code>f4</code>와 F4, <code>101 0100</code>과 100, 101은 같은 것으로 본다</td></tr>
-<tr><td class="n">19</td><td class="name">what could not be read is told (S1F11: S9F5 (모르는 Function) / S1F21: S1F22: 본문이 목록이 아님 / S5F6: 모양이 다른 줄 1개는 뺌)</td><td>S1F11에는 S9F5, S1F21에는 글자 하나, S5F5에는 모양이 다른 줄로 답하는 장비</td><td>까닭 3개. 나머지 목록은 읽는다</td></tr>
-<tr><td class="n">20</td><td class="name">SVs the equipment does not list are asked for by the IDs of the reference (...)</td><td>위의 장비에 기준의 SV 8, 77, LOT을 묻는다</td><td>SV 8은 있고, 77은 "장비에 없음". 번호가 아닌 LOT은 "ID를 U4로 보낼 수 없음", DV는 "확인 못 함"</td></tr>
-<tr><td class="n">21</td><td class="name">without a reference, what contradicts itself is found (SV 1 같은 ID가 또 있음 | EC 5 값이 범위(1~3) 밖 | CE 9 목록에 없는 VID 50)</td><td>목록 안에서 어긋난 답</td><td>셋을 찾는다. 최소와 최대가 둘 다 0인 EC는 한계가 없는 것으로 본다</td></tr>
-<tr><td class="n">22</td><td class="name">and the equipment is asked in its own ID format</td><td>ID를 U2로 주는 장비</td><td>S1F3의 SVID와 S5F5의 ALID가 U2</td></tr>
-<tr><td class="n">23</td><td class="name">an equipment that refuses the whole question for one wrong ID: the wrong ones are found by asking in halves (SV 77 S9F7 (잘못된 데이터) | SV 99 S9F7 (잘못된 데이터); 11 questions for 11 IDs)</td><td>없는 SV 77이나 99가 들어 있으면 S1F3을 S9F7로 거절하는 장비에 SV 11개를 묻는다</td><td>77과 99에만 까닭이 붙고 나머지 9개는 값이 온다. 질문은 16번 미만</td></tr>
-<tr><td class="n">24</td><td class="name">and so with one that answers it with an empty list (SV 77 장비에 없음 | SV 99 장비에 없음)</td><td>같은 때 빈 <code>&lt;L&gt;</code>로 답하는 장비</td><td>77과 99는 "장비에 없음", 나머지 9개는 값이 온다</td></tr>
-<tr><td class="n">25</td><td class="name">one that refuses everything is left alone soon (23 questions for 60 IDs)</td><td>무엇을 물어도 S9F7인 장비에 SV 60개를 묻는다</td><td>질문 30번 미만. 50개는 "묻지 않음 (다른 10개를 모두 거절함)", 까닭에 "ID 형식이 다를 수 있음"</td></tr>
-<tr><td class="n">26</td><td class="name">one that knows none of the IDs may want another ID format, unless it told the format itself (S1F3: 모두 없는 ID라고 답함. ID 형식이 다를 수 있음)</td><td>모든 값을 비워서 답하는 장비에 그냥 묻고, 목록(S1F11)을 받은 뒤 다시 묻는다</td><td>처음에는 형식이 다를 수 있다고 알리고, 장비가 형식을 알려 준 뒤에는 알리지 않는다</td></tr>
-<tr><td class="n">27</td><td class="name">one kind can be listed on its own</td><td>EC의 목록만 묻는다</td><td>S2F29만 보낸다</td></tr>
-<tr><td class="n">28</td><td class="name">an OFF-LINE equipment aborts every question</td><td>S1F15 뒤에 묻는다</td><td>목록은 비고 까닭 5개: <code>S1F0 (중단, 장비가 OFF-LINE일 수 있음)</code></td></tr>
+<tr><td class="n">8</td><td class="name">a range may have tens of thousands of IDs, but one that was mistyped is not spread out</td><td><code>1-50000</code>과 <code>1-4000000000</code></td><td>앞의 것은 ID 50,000개. 뒤의 것은 풀지 않고 적은 그대로 하나</td></tr>
+<tr><td class="n">9</td><td class="name">taking IDs out leaves the other ranges as they were typed</td><td><code>1, 2</code>와 <code>10-13, 30-31</code>에서 02와 11을 뺀다</td><td><code>1</code>, <code>10</code>, <code>12</code>, <code>13</code>, <code>30-31</code></td></tr>
+<tr><td class="n">10</td><td class="name">a pasted table: its own column names tell the ID and the kind, or the box it went into (EC 200 TimeFormat=1 / SV 8 Temp=)</td><td>SVID 칸에 붙여 넣은 표 둘: <code>번호, ECID (DEC), 설명, 값, 설정값</code>과 <code>ID, 이름</code></td><td>앞의 표는 EC 200, 기대값 1. 뒤의 표는 SV 8</td></tr>
+<tr><td class="n">11</td><td class="name">without them: the ID and its name or expected value, or nothing but IDs (...)</td><td><code>1 Clock</code>, <code>8 10</code>인 표와 번호만 있는 표</td><td>이름 Clock, 기대값 10. 번호만 있으면 모두 ID</td></tr>
+<tr><td class="n">12</td><td class="name">expected values: equal, limits, ranges and not equal ()</td><td>값과 기대값 16쌍. <code>5</code>와 <code>5.0</code>, <code>T</code>와 <code>TRUE</code>, <code>10</code>과 <code>&gt;=10</code>, <code>20.5</code>와 <code>10~20</code>, <code>ON</code>과 <code>!=ON</code> 등</td><td>맞으면 "일치", 아니면 "상한보다 0.5 높음", "값이 다름" 등. 기대값이 빈칸이면 판정하지 않는다</td></tr>
+<tr><td class="n">13</td><td class="name">an ID that is not there and a value out of its limits fail whatever is expected, and one not read yet is not judged</td><td>장비에 없는 ID, 최소 1과 최대 8에 값 9(기대값도 9), 아직 읽지 않은 ID</td><td>"장비에 없음", "값이 범위(1~8) 밖", 판정 없음</td></tr>
+<tr><td class="n">14</td><td class="name">a row is saved with only what it holds</td><td>ID와 기대값만 있는 줄을 JSON으로 저장하고 읽는다</td><td>종류, ID, 기대값만 적히고 읽으면 같다</td></tr>
+<tr><td class="n">15</td><td class="name">connected</td><td>가상 장비와 호스트</td><td>통신 확립</td></tr>
+<tr><td class="n">16</td><td class="name">all five lists are read (SV:10 DV:3 EC:4 CE:11 Alarm:3), and the virtual equipment has nothing wrong in them</td><td>S1F11, S1F21, S2F29, S1F23, S5F5와 S1F3, S2F13</td><td>종류마다 수가 맞고 문제 0개</td></tr>
+<tr><td class="n">17</td><td class="name">with names, units, limits, linked VIDs and the values of SVs and ECs</td><td>SV 8, EC 202, CEID 321, 알람 1, DV 100</td><td>ChamberTemperature degC F4, EC는 최소 0 · 기본값 25 · 값 25, 딸린 VID 100과 101, 알람 해제, DV는 값이 없다</td></tr>
+<tr><td class="n">18</td><td class="name">a list compared with its own export matches, whatever the SVs are now</td><td>받은 목록을 CSV로 만들어 기준으로 쓰고, 레시피를 바꾼 뒤 다시 읽는다</td><td>모든 줄이 "일치"</td></tr>
+<tr><td class="n">19</td><td class="name">each difference is named with what the reference says (...)</td><td>기준의 이름, 단위, 형식, EC 값, 최대, 딸린 VID를 하나씩 고치고, SV 8과 9에 기대값 <code>0~1000</code>과 <code>&gt;1000</code>을 적고, 한 줄을 빼고, 없는 SV 77을 더한다</td><td>고친 줄마다 "무엇 다름 (기준 …)", 뺀 줄은 "기준에 없음", 77은 "장비에 없음". SV 9는 "값 다름". <code>f4</code>와 F4, <code>101 0100</code>과 100, 101은 같은 것으로 본다</td></tr>
+<tr><td class="n">20</td><td class="name">what could not be read is told (S1F11: S9F5 (모르는 Function) / S1F21: S1F22: 본문이 목록이 아님 / S5F6: 모양이 다른 줄 1개는 뺌)</td><td>S1F11에는 S9F5, S1F21에는 글자 하나, S5F5에는 모양이 다른 줄로 답하는 장비</td><td>까닭 3개. 나머지 목록은 읽는다</td></tr>
+<tr><td class="n">21</td><td class="name">SVs the equipment does not list are asked for by the IDs of the reference (...)</td><td>위의 장비에 기준의 SV 8, 77, LOT을 묻는다</td><td>SV 8은 있고, 77은 "장비에 없음". 번호가 아닌 LOT은 "ID를 U4로 보낼 수 없음", DV는 "확인 못 함"</td></tr>
+<tr><td class="n">22</td><td class="name">without a reference, what contradicts itself is found (SV 1 같은 ID가 또 있음 | EC 5 값이 범위(1~3) 밖 | CE 9 목록에 없는 VID 50)</td><td>목록 안에서 어긋난 답</td><td>셋을 찾는다. 최소와 최대가 둘 다 0인 EC는 한계가 없는 것으로 본다</td></tr>
+<tr><td class="n">23</td><td class="name">and the equipment is asked in its own ID format</td><td>ID를 U2로 주는 장비</td><td>S1F3의 SVID와 S5F5의 ALID가 U2</td></tr>
+<tr><td class="n">24</td><td class="name">an equipment that refuses the whole question for one wrong ID: the wrong ones are found by asking in halves (SV 77 S9F7 (잘못된 데이터) | SV 99 S9F7 (잘못된 데이터); 11 questions for 11 IDs)</td><td>없는 SV 77이나 99가 들어 있으면 S1F3을 S9F7로 거절하는 장비에 SV 11개를 묻는다</td><td>77과 99에만 까닭이 붙고 나머지 9개는 값이 온다. 질문은 16번 미만. 거절된 것까지 줄마다 한 번씩 알린다</td></tr>
+<tr><td class="n">25</td><td class="name">and so with one that answers it with an empty list (SV 77 장비에 없음 | SV 99 장비에 없음)</td><td>같은 때 빈 <code>&lt;L&gt;</code>로 답하는 장비</td><td>77과 99는 "장비에 없음", 나머지 9개는 값이 온다</td></tr>
+<tr><td class="n">26</td><td class="name">one that refuses everything is left alone soon (23 questions for 60 IDs)</td><td>무엇을 물어도 S9F7인 장비에 SV 60개를 묻는다</td><td>질문 30번 미만. 50개는 "묻지 않음 (다른 10개를 모두 거절함)", 까닭에 "ID 형식이 다를 수 있음"</td></tr>
+<tr><td class="n">27</td><td class="name">one that knows none of the IDs may want another ID format, unless it told the format itself (S1F3: 모두 없는 ID라고 답함. ID 형식이 다를 수 있음)</td><td>모든 값을 비워서 답하는 장비에 그냥 묻고, 목록(S1F11)을 받은 뒤 다시 묻는다</td><td>처음에는 형식이 다를 수 있다고 알리고, 장비가 형식을 알려 준 뒤에는 알리지 않는다</td></tr>
+<tr><td class="n">28</td><td class="name">250 values are asked for in three parts, each is told as soon as it is there, and every ID is found again by its number</td><td>SV 1-250을 묻고, 받은 줄을 <code>progress</code>로 듣는다. 그 뒤 <code>0008</code>과 새 ID 251을 찾는다</td><td>100개, 100개, 50개로 나눠 줄마다 한 번씩 알린다. <code>0008</code>은 8번 줄이고, 251은 한 줄만 더해진다</td></tr>
+<tr><td class="n">29</td><td class="name">one kind can be listed on its own</td><td>EC의 목록만 묻는다</td><td>S2F29만 보낸다</td></tr>
+<tr><td class="n">30</td><td class="name">an OFF-LINE equipment aborts every question</td><td>S1F15 뒤에 묻는다</td><td>목록은 비고 까닭 5개: <code>S1F0 (중단, 장비가 OFF-LINE일 수 있음)</code></td></tr>
 </tbody>
 </table>
 

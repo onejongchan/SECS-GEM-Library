@@ -99,17 +99,19 @@ internal sealed partial class Checks
             else await gem.Equipment.SendAsync(new SecsMessage(9, 7, false, B(e.Header)));
             return true;
         };
+        Told told = new();
         async Task<IdList> Ask(string ids)
         {
             questions = 0;
+            told = new Told();
             var asked = new IdList();
             asked.Rows.AddRange(IdList.ParseIds(ids).Select(id => new IdRow { Kind = IdKind.SV, Id = id }));
-            await asked.ReadValuesAsync(gem.Host, asked.Rows);
+            await asked.ReadValuesAsync(gem.Host, asked.Rows, progress: told);
             return asked;
         }
         const string Mixed = "1-5, 77, 7-10, 99"; // SV 6은 값이 빈 목록이라, 이름을 모르고 물으면 없는 ID와 구별되지 않는다
         list = await Ask(Mixed);
-        Check(Notes(list.Check()) == "SV 77 S9F7 (잘못된 데이터) | SV 99 S9F7 (잘못된 데이터)" && list.Rows.Count(row => row.Value != null) == 9 && list.Problems.Count == 0 && questions < 16,
+        Check(Notes(list.Check()) == "SV 77 S9F7 (잘못된 데이터) | SV 99 S9F7 (잘못된 데이터)" && list.Rows.Count(row => row.Value != null) == 9 && list.Problems.Count == 0 && questions < 16 && told.Parts.SelectMany(part => part).SequenceEqual(list.Rows),
               $"an equipment that refuses the whole question for one wrong ID: the wrong ones are found by asking in halves ({Notes(list.Check())}; {questions} questions for 11 IDs)");
         refusal = L();
         list = await Ask(Mixed);
@@ -127,6 +129,9 @@ internal sealed partial class Checks
         await list.ReadValuesAsync(gem.Host, list.Rows.Take(2));
         Check(unlisted == "S1F3: 모두 없는 ID라고 답함. ID 형식이 다를 수 있음" && list.Problems.Count == 0, $"one that knows none of the IDs may want another ID format, unless it told the format itself ({unlisted})");
         answers.Clear();
+        list = await Ask("1-250");
+        Check(told.Parts.Select(part => part.Count).SequenceEqual(new[] { 100, 100, 50 }) && told.Parts.SelectMany(part => part).SequenceEqual(list.Rows) && list.Rows.All(row => row.Exists != null)
+              && list.Get(IdKind.SV, "0008") == list.Rows[7] && list.Get(IdKind.SV, "251") == list.Rows[250] && list.Get(IdKind.SV, "251") == list.Rows[250], "250 values are asked for in three parts, each is told as soon as it is there, and every ID is found again by its number");
         int before = gem.Asked.Count;
         list = new IdList();
         await list.ReadAsync(gem.Host, IdKind.EC);
@@ -137,11 +142,19 @@ internal sealed partial class Checks
         Check(list.Rows.Count == 0 && list.Problems.Count == 5 && list.Problems[0] == "S1F11: S1F0 (중단, 장비가 OFF-LINE일 수 있음)", "an OFF-LINE equipment aborts every question");
     }
 
+    private sealed class Told : IProgress<IReadOnlyList<IdRow>>
+    {
+        public List<IReadOnlyList<IdRow>> Parts { get; } = new();
+
+        public void Report(IReadOnlyList<IdRow> rows) => Parts.Add(rows);
+    }
+
     // 값을 확인할 ID를 적거나 붙여 넣은 글과, 기대값
     private void IdValues()
     {
         string Ids(string text) => string.Join(" ", IdList.ParseIds(text));
         Check(Ids("SVID\r\n0001\r\n2, 3;4\t5\r\n10-12 20 ~ 22\r\n9-7 LOT") == "0001 2 3 4 5 10 11 12 20 21 22 9-7 LOT", $"typed IDs: lines, commas, ranges, and the column name copied with them ({Ids("10-12 20 ~ 22")})");
+        Check(IdList.ParseIds("1-50000").Count() == 50000 && Ids("1-4000000000") == "1-4000000000", "a range may have tens of thousands of IDs, but one that was mistyped is not spread out");
         Check(IdList.Without("1, 2\n10-13, 30-31", new[] { "02", "11" }).Split(Environment.NewLine).SequenceEqual(new[] { "1", "10", "12", "13", "30-31" }), "taking IDs out leaves the other ranges as they were typed");
 
         static string Text(IEnumerable<IdRow> rows) => string.Join(" | ", rows.Select(row => $"{row.Kind} {row.Id} {row.Name}={row.Expected}"));
