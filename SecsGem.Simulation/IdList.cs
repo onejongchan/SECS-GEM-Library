@@ -98,7 +98,7 @@ public sealed class IdList
         new[] { "이름", "명칭", "NAME", "SVNAME", "DVNAME", "DVVALNAME", "ECNAME", "CENAME", "ALTX", "설명", "DESCRIPTION" },
         new[] { "단위", "UNIT", "UNITS" },
         new[] { "형식", "FORMAT", "TYPE", "DATATYPE" },
-        new[] { "값", "VALUE", "ECV" },
+        new[] { "처음값", "초기값", "값", "VALUE", "ECV" },
         new[] { "최소", "최소값", "MIN", "ECMIN" },
         new[] { "최대", "최대값", "MAX", "ECMAX" },
         new[] { "기본값", "DEFAULT", "ECDEF" },
@@ -395,23 +395,31 @@ public sealed class IdList
         bool SameValue(string a, string b) => ScenarioText.Compare(a, CompareOp.Equal, b).Passed;
         Compare("이름", row.Name, wanted.Name, string.Equals);
         Compare("단위", row.Units, wanted.Units, string.Equals);
-        Compare("형식", row.Format, wanted.Format, (a, b) => SmlName(a) == SmlName(b));
+        Compare("형식", row.Format, wanted.Format, (a, b) => a == b || ToFormat(a) is { } format && format == ToFormat(b));
         if (wanted.Expected is { Length: > 0 }) Compare("값", row.Value, wanted.Expected, (a, b) => Meets(a, b).Passed);
         else if (row.Kind == IdKind.EC) Compare("값", row.Value, wanted.Value, SameValue); // SV의 값은 늘 바뀐다
         Compare("최소", row.Min, wanted.Min, SameValue);
         Compare("최대", row.Max, wanted.Max, SameValue);
         Compare("기본값", row.Default, wanted.Default, SameValue);
         Compare("딸린 VID", row.Vids, wanted.Vids, (a, b) => Ids(a).ToHashSet().SetEquals(Ids(b)));
+    }
 
-        // 고객사 표의 형식: A[20], ASCII, BOOL도 같은 것으로 본다
-        static string SmlName(string format) => format.Split('[', '(')[0].Trim(' ', '<', '>').ToUpperInvariant() switch
+    /// <summary>표에 쓴 형식. A[20], ASCII, BOOL, UINT4처럼 써도 된다. 모르는 이름이면 null.</summary>
+    internal static SecsFormat? ToFormat(string? text)
+    {
+        string name = (text ?? "").Split('[', '(')[0].Trim(' ', '<', '>').ToUpperInvariant();
+        name = name switch
         {
-            "ASCII" => "A",
-            "BINARY" => "B",
+            "ASCII" or "STRING" => "A",
+            "BINARY" or "BIN" => "B",
             "BOOL" => "BOOLEAN",
             "LIST" => "L",
-            var name => name,
+            "JIS8" or "JIS-8" => "J",
+            "FLOAT" => "F4",
+            "DOUBLE" => "F8",
+            _ => name.Replace("UINT", "U").Replace("INT", "I").Replace("FLOAT", "F"),
         };
+        return Enum.GetNames<SecsFormat>().Contains(name, StringComparer.OrdinalIgnoreCase) ? Enum.Parse<SecsFormat>(name, ignoreCase: true) : null;
     }
 
     private static IEnumerable<string> Ids(string? list) => (list ?? "").Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries).Select(Number);

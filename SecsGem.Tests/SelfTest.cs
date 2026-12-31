@@ -25,6 +25,8 @@ public sealed class SelfTest
         new("HSMS: active side -> hand-written equipment", c => c.ActiveSide()),
         new("SxFy catalog: every message gets its reply", c => c.Catalog()),
         new("GEM: virtual equipment behavior", c => c.GemBehavior()),
+        new("Equipment: tables, checks and import", c => c.EquipmentModels()),
+        new("Equipment: control states, commands with steps, changes while it runs", c => c.EquipmentRuns()),
         new("Lists: SVs, DVs, ECs, events and alarms against a reference", c => c.IdLists()),
         new("Scenarios: flowchart runner, host and equipment", c => c.Scenarios()),
         new("Scenarios: editing the flowchart", c => c.ScenarioEditing()),
@@ -851,12 +853,12 @@ internal sealed partial class Checks
     {
         private volatile ScenarioRunner? _hostRun, _equipmentRun;
 
-        public ScenarioPair(Checks checks)
+        public ScenarioPair(Checks checks, EquipmentModel? model = null)
         {
             int port = FreePort();
             Equipment = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Passive, IpAddress = "127.0.0.1", Port = port, IsEquipment = true, T3 = TimeSpan.FromSeconds(3) });
             Host = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Active, IpAddress = "127.0.0.1", Port = port, T3 = TimeSpan.FromSeconds(3), T5 = TimeSpan.FromMilliseconds(200) });
-            Virtual = new VirtualEquipment(Equipment);
+            Virtual = new VirtualEquipment(Equipment, model);
             var virtualHost = new VirtualHost();
             HostReply = async e =>
             {
@@ -917,12 +919,14 @@ internal sealed partial class Checks
     private sealed class Gem : IAsyncDisposable
     {
         /// <param name="answers">이 메시지에는 가상 장비 대신 이 본문으로 답한다. null이면 S9F5.</param>
-        public Gem(Checks checks, IReadOnlyDictionary<string, Item?>? answers = null)
+        /// <param name="model">가상 장비가 어떤 장비인지.</param>
+        /// <param name="host">호스트가 가상 호스트 대신 이것으로 답한다. null을 돌려주면 가상 호스트가 답한다.</param>
+        public Gem(Checks checks, IReadOnlyDictionary<string, Item?>? answers = null, EquipmentModel? model = null, Func<SecsMessage, SecsMessage?>? host = null)
         {
             int port = FreePort();
             Equipment = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Passive, IpAddress = "127.0.0.1", Port = port, IsEquipment = true, T3 = TimeSpan.FromSeconds(3) });
             Host = new HsmsConnection(new HsmsOptions { Mode = HsmsMode.Active, IpAddress = "127.0.0.1", Port = port, T3 = TimeSpan.FromSeconds(3), T5 = TimeSpan.FromMilliseconds(200) });
-            Virtual = new VirtualEquipment(Equipment);
+            Virtual = new VirtualEquipment(Equipment, model);
             var virtualHost = new VirtualHost();
             async Task Handle(PrimaryMessageEventArgs e, Func<PrimaryMessageEventArgs, Task<bool>> handle, string who)
             {
@@ -941,6 +945,7 @@ internal sealed partial class Checks
             checks.OnPrimary(Host, e =>
             {
                 Inbox.Enqueue(e.Message);
+                if (host?.Invoke(e.Message) is { } reply) return e.ReplyAsync(reply);
                 return e.Message.Stream == 9 ? Task.CompletedTask : Handle(e, virtualHost.HandleAsync, "virtual host");
             });
             Equipment.Start();

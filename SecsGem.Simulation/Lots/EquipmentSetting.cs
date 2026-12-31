@@ -242,8 +242,10 @@ public sealed class EquipmentSetting
             }
             catch (FormatException ex) { problems.Add($"{owner}: {ex.Message}"); }
         }
-        foreach (var report in Reports) Known($"RPTID {report.Rptid}", report.Vids, "VID", id => Variables.Any(v => v.Vid == id), needed: true); // VID가 없는 S2F33은 그 리포트를 지우라는 뜻이다
-        foreach (var item in Events) Known($"CEID {item.Ceid}", item.Rptids, "RPTID", id => Reports.Any(r => r.Rptid == id), needed: false);
+        var vids = Variables.Select(v => v.Vid).ToHashSet();
+        var rptids = Reports.Select(r => r.Rptid).ToHashSet();
+        foreach (var report in Reports) Known($"RPTID {report.Rptid}", report.Vids, "VID", vids.Contains, needed: true); // VID가 없는 S2F33은 그 리포트를 지우라는 뜻이다
+        foreach (var item in Events) Known($"CEID {item.Ceid}", item.Rptids, "RPTID", rptids.Contains, needed: false);
         if (problems.Count > 0) return problems;
         try { ReportSetup(); }
         catch (FormatException ex) { problems.Add($"ID 형식 {IdFormat}: {ex.Message}"); } // 예: U1에 넣을 수 없는 CEID
@@ -253,5 +255,10 @@ public sealed class EquipmentSetting
     private Item Id(uint id) => ToId(id, IdFormat);
 
     /// <summary>번호를 장비의 ID 형식으로. 들어가지 않는 번호면 <see cref="FormatException"/>.</summary>
-    public static Item ToId(uint id, SecsFormat format) => format == SecsFormat.A ? A($"{id}") : Parse($"<{format} {id}>");
+    public static Item ToId(uint id, SecsFormat format)
+    {
+        if (format == SecsFormat.A) return A($"{id}");
+        try { return Parse($"<{format} {id}>"); }
+        catch (FormatException ex) { throw new FormatException($"{id}은(는) {format}에 들어가지 않는 번호입니다", ex); }
+    }
 }

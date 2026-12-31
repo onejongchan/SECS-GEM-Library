@@ -39,21 +39,21 @@ internal sealed partial class Checks
             File.WriteAllText(file, text);
         }
         string Tree(string folder) => string.Join(" ", Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
-        foreach (var path in new[] { "settings.json", "list.csv", "other.txt", "messages/a.json", "messages/deleted/b.json", "jobs/j.json", "runs/RUN-001.json", "jobruns/log/JOBRUN-001.json" }) Write(path, path);
+        foreach (var path in new[] { "settings.json", "list.csv", "other.txt", "messages/a.json", "messages/deleted/b.json", "jobs/j.json", "equipments/e.json", "runs/RUN-001.json", "jobruns/log/JOBRUN-001.json" }) Write(path, path);
 
         var projects = ProjectFolders.From(new[] { "--DATA", root });
         Check(projects.Names.SequenceEqual(new[] { "기본" }) && projects.Last == "기본" && projects.PathOf("기본") == root && !Directory.Exists(Path.Combine(root, "projects")), "the base folder is the first project");
         projects.Create("고객사 A", "기본");
         projects.Create("고객사 B");
         projects.Last = "고객사 A";
-        Check(Tree(projects.PathOf("고객사 A")) == "jobs/j.json list.csv messages/a.json settings.json" && Tree(projects.PathOf("고객사 B")) == "", $"a copy takes the settings and what was made, not the results ({Tree(projects.PathOf("고객사 A"))})");
+        Check(Tree(projects.PathOf("고객사 A")) == "equipments/e.json jobs/j.json list.csv messages/a.json settings.json" && Tree(projects.PathOf("고객사 B")) == "", $"a copy takes the settings and what was made, not the results ({Tree(projects.PathOf("고객사 A"))})");
         var client = new ProjectFolders(root);
         Check(client.Names.SequenceEqual(new[] { "기본", "고객사 A", "고객사 B" }) && client.Last == "고객사 A", "another program sees the projects and which one is open");
         foreach (var bad in new[] { "", "기본", "고객사 a", "A/B", "..", "A." }) Throws<InvalidOperationException>(() => projects.Create(bad), $"'{bad}' cannot be the name of a new project");
 
         var zip = Path.Combine(root, "고객사 A.zip");
         projects.Export("기본", zip);
-        Check(projects.Import(zip) == "고객사 A (2)" && Tree(projects.PathOf("고객사 A (2)")) == "jobruns/log/JOBRUN-001.json jobs/j.json list.csv messages/a.json runs/RUN-001.json settings.json",
+        Check(projects.Import(zip) == "고객사 A (2)" && Tree(projects.PathOf("고객사 A (2)")) == "equipments/e.json jobruns/log/JOBRUN-001.json jobs/j.json list.csv messages/a.json runs/RUN-001.json settings.json",
               $"a project goes to another PC as one file, with its results ({Tree(projects.PathOf("고객사 A (2)"))})");
         Directory.Delete(projects.PathOf("고객사 A"), recursive: true);
         Check(client.Last == "기본", "a project that is gone is not opened again");

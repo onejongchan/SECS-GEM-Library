@@ -12,7 +12,7 @@ public sealed class ProjectFolders
     /// <summary>바탕 폴더에 있는 프로젝트의 이름.</summary>
     public const string First = "기본";
 
-    private static readonly string[] Made = { "messages", "scenarios", "suites", "lines", "jobs" };
+    private static readonly string[] Made = { "messages", "scenarios", "suites", "lines", "jobs", "equipments" };
     private static readonly string[] Results = { "runs", "suiteruns", "jobruns" };
 
     public ProjectFolders(string root) => Root = Path.GetFullPath(root);
