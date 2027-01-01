@@ -238,10 +238,14 @@ public enum EquipmentAction
 
     /// <summary>Target번째 단계로 돌아가서 모두 Value번 한다. 비우면 그만둘 때까지.</summary>
     Repeat,
+
+    /// <summary>Value에 SML로 적은 1차 메시지(S14F1 등)를 보내고 회신을 기다린다. 뒤의 단계에서 {2.1}은 그 회신의 항목이다.</summary>
+    Send,
 }
 
 /// <summary>
 /// 명령을 받고 하는 일 하나. Value에는 {LOTID}처럼 명령의 파라미터나 {10}, {WaferCount}처럼 변수의 값을 쓸 수 있고, {8:0.00}이면 그 모양의 숫자가 되며, =로 시작하면 계산한다 (예: ={10}+1).
+/// {2.1}처럼 점이 있는 번호는 앞에서 보낸 메시지의 회신의 항목이다 (예: S14F2의 OBJACK).
 /// </summary>
 public sealed class EquipmentStep
 {
@@ -297,7 +301,7 @@ public sealed class ReplyRule
         if (string.IsNullOrWhiteSpace(Reply)) return null;
         try
         {
-            var reply = SecsMessage.Parse(Reply);
+            var reply = CommLog.ReadMessage(Reply);
             return reply.Stream == 9 || reply.Stream == stream && (reply.Function == function + 1 || reply.Function == 0) ? null : $"{Message}의 회신은 S{stream}F{function + 1}, S{stream}F0이나 S9입니다 ({reply.Name})";
         }
         catch (FormatException ex) { return $"{Message}의 회신: {ex.Message}"; }
@@ -626,6 +630,9 @@ public sealed class EquipmentModel
         catch (FormatException ex) { return $"{label}: {ex.Message}"; }
     }
 
+    /// <summary>단계의 값에 쓴 이름이 회신의 항목인가. 점이 없는 번호는 VID다.</summary>
+    internal static bool IsReplyItem(string name) => name.Contains('.') && ScenarioText.IsPath(name);
+
     private static IEnumerable<string> Problems(CommandModel command, ILookup<uint, VariableModel> vids, IReadOnlySet<uint> ceids, IReadOnlySet<uint> alids)
     {
         if (string.IsNullOrWhiteSpace(command.Name)) yield return "이름을 넣으세요";
@@ -644,15 +651,24 @@ public sealed class EquipmentModel
                 EquipmentAction.Repeat when step.Target < 1 || step.Target > i => "앞에 있는 단계의 번호를 넣으세요",
                 EquipmentAction.Repeat when step.Value.Length == 0 && command.Steps.Take(i).Skip((int)step.Target - 1).All(s => s.Action != EquipmentAction.Wait) => "끝없이 되풀이하려면 그 사이에 기다리는 단계가 있어야 합니다",
                 EquipmentAction.Wait when step.Value.Length == 0 => "기다릴 시간(초)을 넣으세요",
+                EquipmentAction.Send => WrongMessage(step.Value),
                 _ => null,
             };
             // 값에 쓴 이름: 받는 CPNAME이나 변수. 받는 이름을 정하지 않은 명령이면 무엇이든 올 수 있다
             if (problem == null && step.Action is not (EquipmentAction.Report or EquipmentAction.SetAlarm or EquipmentAction.ClearAlarm))
                 foreach (string name in ScenarioText.Names(step.Value).Select(name => name.Split(':')[0].Trim()))
-                    if (command.Params.Length > 0 && !command.Names.Contains(name) && !(uint.TryParse(name, out uint vid) ? vids.Contains(vid) : vids.Any(v => v.First().Name == name)))
+                    if (IsReplyItem(name)) problem ??= command.Steps.Take(i).Any(s => s.Action == EquipmentAction.Send) ? null : $"{{{name}}}: 앞에 메시지를 보내는 단계가 없습니다";
+                    else if (command.Params.Length > 0 && !command.Names.Contains(name) && !(uint.TryParse(name, out uint vid) ? vids.Contains(vid) : vids.Any(v => v.First().Name == name)))
                         problem = $"{{{name}}}이라는 CPNAME이나 변수가 없습니다";
-            if (problem == null && step.Value.Length > 0 && !step.Value.Contains('{')) problem = Wrong(step, vids);
+            if (problem == null && step.Action != EquipmentAction.Send && step.Value.Length > 0 && !step.Value.Contains('{')) problem = Wrong(step, vids);
             if (problem != null) yield return $"{i + 1}단계: {problem}";
+        }
+
+        static string? WrongMessage(string sml)
+        {
+            if (sml.Trim().Length == 0) return "보낼 메시지를 SML로 넣으세요 (예: S14F1 W <L ...>)";
+            try { return CommLog.ReadMessage(ScenarioText.Substitute(sml, name => "0".PadLeft(name.Length + 2))) is { Function: var function } && function % 2 == 0 ? $"F{function}은(는) 회신입니다. 1차 메시지를 넣으세요" : null; }
+            catch (FormatException ex) { return ex.Message; }
         }
 
         static string? Wrong(EquipmentStep step, ILookup<uint, VariableModel> vids)

@@ -412,7 +412,7 @@ public sealed class IdList
         {
             "ASCII" or "STRING" => "A",
             "BINARY" or "BIN" => "B",
-            "BOOL" => "BOOLEAN",
+            "BOOL" or "BL" => "BOOLEAN",
             "LIST" => "L",
             "JIS8" or "JIS-8" => "J",
             "FLOAT" => "F4",

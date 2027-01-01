@@ -308,12 +308,12 @@ public sealed class VirtualEquipment : IDisposable
     /// <summary>지금 장비에 있는 레시피. 호스트가 S7F3으로 보낸 것이 보인다.</summary>
     public IReadOnlyList<string> Programs { get { lock (_gate) return _programs.Keys.Order(StringComparer.Ordinal).ToArray(); } }
 
-    /// <summary>지금 하는 일. 예: START 5/11 (2초 남음)</summary>
+    /// <summary>지금 하는 일. 예: START 5/11 (2초 남음), START 3/11 (회신 기다림)</summary>
     public string Progress
     {
         get
         {
-            lock (_gate) return string.Join(", ", _runs.Select(run => $"{run.Command.Name} {run.Next}/{run.Command.Steps.Count} ({(run == _process && _paused ? "멈춤" : $"{Math.Ceiling(run.Left.TotalSeconds)}초 남음")})"));
+            lock (_gate) return string.Join(", ", _runs.Select(run => $"{run.Command.Name} {run.Next}/{run.Command.Steps.Count} ({(run.Asked != null ? "회신 기다림" : run == _process && _paused ? "멈춤" : $"{Math.Ceiling(run.Left.TotalSeconds)}초 남음")})"));
         }
     }
 
@@ -379,7 +379,7 @@ public sealed class VirtualEquipment : IDisposable
         try { if (rule.Delay > 0) await Task.Delay(TimeSpan.FromSeconds(rule.Delay), _disposed.Token).ConfigureAwait(false); }
         catch (OperationCanceledException) { return true; }
         if (string.IsNullOrWhiteSpace(rule.Reply)) return true;
-        var reply = SecsMessage.Parse(rule.Reply);
+        var reply = CommLog.ReadMessage(rule.Reply);
         if (reply.Stream == 9) await _connection.SendAsync(new SecsMessage(9, reply.Function, false, reply.Item ?? Item.B(e.Header))).ConfigureAwait(false);
         else if (e.Message.ReplyExpected) await e.ReplyAsync(new SecsMessage(reply.Stream, reply.Function, false, reply.Item)).ConfigureAwait(false);
         return true;
@@ -670,7 +670,7 @@ public sealed class VirtualEquipment : IDisposable
         return given ?? (waits ? (byte)4 : (byte)0);
     }
 
-    // 기다리는 단계가 나올 때까지 한다. 기다려야 하면 run.Left에 시간을 넣고 true, 다 했으면 false. 할 수 없는 단계는 로그에 남기고 넘어간다
+    // 기다리는 단계가 나올 때까지 한다. 기다려야 하면 run.Left에 시간을, 회신을 기다리면 run.Asked를 넣고 true, 다 했으면 false. 할 수 없는 단계는 로그에 남기고 넘어간다
     private bool Advance(Run run)
     {
         var steps = run.Command.Steps;
@@ -703,6 +703,13 @@ public sealed class VirtualEquipment : IDisposable
                         if (value.Length == 0 || ++run.Rounds[at] < Amount()) run.Next = (int)step.Target - 1;
                         else run.Rounds[at] = 0; // 바깥 되풀이가 다시 오면 처음부터 센다
                         break;
+                    case EquipmentAction.Send:
+                        var message = CommLog.ReadMessage(value);
+                        run.Reply = null;
+                        if (Report(message) is not { } sent) throw new FormatException($"{message.Name}을(를) 지금 보낼 수 없습니다");
+                        if (!message.ReplyExpected) break;
+                        run.Asked = sent.Reply.Task;
+                        return true;
                 }
             }
             catch (FormatException ex) { Log.Warn($"{Tag}{run.Command.Name} {at + 1}단계: {ex.Message}"); }
@@ -710,12 +717,12 @@ public sealed class VirtualEquipment : IDisposable
         return false;
     }
 
-    // {LOTID}는 명령의 파라미터, {10}이나 {WaferCount}는 변수의 값이고 {8:0.0}은 그 모양의 숫자다. 모르는 이름은 빈 글자다: 호스트가 파라미터를 빼고 보낼 수 있다
+    // {LOTID}는 명령의 파라미터, {10}이나 {WaferCount}는 변수의 값, {2.1}은 회신의 항목이고 {8:0.0}은 그 모양의 숫자다. 모르는 이름은 빈 글자다: 호스트가 파라미터를 빼고 보낼 수 있다
     private string Lookup(Run run, string name)
     {
         int colon = name.IndexOf(':');
         string key = colon < 0 ? name : name[..colon].Trim();
-        string text = run.Parameters.GetValueOrDefault(key)
+        string text = EquipmentModel.IsReplyItem(key) ? ScenarioText.Find(run.Reply?.Item, key) is { } item ? ScenarioText.ValueText(item) : "" : run.Parameters.GetValueOrDefault(key)
             ?? ((uint.TryParse(key, out uint vid) ? _variables.GetValueOrDefault(vid) : _model.Variables.Find(v => v.Name == key)) is { } variable ? ScenarioText.ValueText(Value(variable)) : "");
         return colon >= 0 && ScenarioText.TryNumber(text, out var number) ? number.ToString(name[(colon + 1)..].Trim(), CultureInfo.InvariantCulture) : text;
     }
@@ -727,6 +734,11 @@ public sealed class VirtualEquipment : IDisposable
         {
             while (true)
             {
+                if (run.Asked is { } asked)
+                {
+                    var reply = await asked.WaitAsync(run.Stop.Token).ConfigureAwait(false);
+                    lock (_gate) (run.Asked, run.Reply, run.Left) = (null, reply, TimeSpan.FromMilliseconds(1)); // 멈춤(PAUSE)이면 아래에서 기다린다
+                }
                 var clock = Stopwatch.StartNew();
                 for (var left = run.Left; left > TimeSpan.Zero;)
                 {
@@ -992,10 +1004,10 @@ public sealed class VirtualEquipment : IDisposable
         return reln switch { 0 => order == 0, 1 => order != 0, 2 => order < 0, 3 => order <= 0, 4 => order > 0, _ => order >= 0 };
     }
 
-    private static Item Error(uint code, string text) => Item.L(Item.U4(code), Item.A(text));
+    internal static Item Error(uint code, string text) => Item.L(Item.U4(code), Item.A(text));
 
     // <L OBJACK <L <L ERRCODE ERRTEXT>...>>. OBJACK 0 = 성공, 1 = 오류 있음
-    private static Item ObjectAck(List<Item> errors) => Item.L(Item.U1(errors.Count == 0 ? (byte)0 : (byte)1), Item.L(errors));
+    internal static Item ObjectAck(List<Item> errors) => Item.L(Item.U1(errors.Count == 0 ? (byte)0 : (byte)1), Item.L(errors));
 
     // 장비가 먼저 보내는 보고 (S5F1, S6F1, S6F11, S10F1). GEM은 통신이 확립되고 ON-LINE일 때만 보낸다 — 스풀링은 하지 않는다. 보내지 않으면 null
     private Outgoing? Report(SecsMessage message, bool leaving = false)
@@ -1342,6 +1354,12 @@ public sealed class VirtualEquipment : IDisposable
 
         /// <summary>더 기다릴 시간.</summary>
         public TimeSpan Left { get; set; }
+
+        /// <summary>기다리는 회신. 받지 못하면 null로 끝난다.</summary>
+        public Task<SecsMessage?>? Asked { get; set; }
+
+        /// <summary>마지막으로 보낸 메시지의 회신.</summary>
+        public SecsMessage? Reply { get; set; }
 
         public CancellationTokenSource Stop { get; } = new();
     }

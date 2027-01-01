@@ -57,7 +57,7 @@ public sealed class PresetItem
 
     public SecsFormat Format { get; set; }
 
-    /// <summary>L이 아니면 SML에 쓰는 값 그대로: 글자, 또는 공백으로 나눈 숫자(0x 16진수, T/F). {변수}를 쓸 수 있다.</summary>
+    /// <summary>L이 아니면 SML에 쓰는 값 그대로: 글자, 또는 공백으로 나눈 숫자(0x 16진수, T/F). {변수}를 쓸 수 있고, 회신이면 {1.2}는 받은 메시지의 항목이다.</summary>
     public string Value { get; set; } = "";
 
     /// <summary>화면에만 쓰는 단위 (예: mm).</summary>

@@ -34,6 +34,8 @@ public sealed class SelfTest
         new("Logs: messages of this and other tools", c => c.CommLogs()),
         new("Scenarios: made from a communication log", c => c.LogScenarios()),
         new("Projects: a folder per customer, and scenarios from another one", c => c.Projects()),
+        new("Maps: E142 and G85 in S14F1 to S14F4", c => c.Maps()),
+        new("Maps: scenarios that ask for, send and check them", c => c.MapScenarios()),
         new("Lots: strip map messages (S12)", c => c.StripMaps()),
         new("Lots: equipment, reports and steps as settings", c => c.LineSetups()),
         new("Lots: SAW and VISION, registration to Lot End", c => c.OneLot()),
@@ -158,6 +160,26 @@ internal sealed partial class Checks
         return Task.CompletedTask;
     }
 
+    // 장비 드라이버가 로그에 쓰는 모양: 목록을 개수 뒤에서 바로 닫고, 자식은 그 뒤에 온다
+    private const string ClosedLists = """
+        S14F1W
+                      _
+                      <L  [5]>
+                          <A  [0] "">
+                          <A  [8] "StripMap">
+                          <L  [1]>
+                              <A  [12] "STRIP-000001">
+                          <L  [1]>
+                              <L  [3]>
+                                  <A  [13] "SubstrateType">
+                                  <A  [5] "Strip">
+                                  <U1 [1] 0>
+                          <L  [1]>
+                              <A  [7] "MapData">
+        """;
+
+    private const string Xml = "<?xml version=\"1.0\" ?> <MapData xmlns=\"urn:semi-org:xsd.E142-1.V1005.SubstrateMap\"> <Layouts>\n  <Layout LayoutId=\"StripLayout\" DefaultUnits=\"mm\"/></Layouts>\n</MapData>";
+
     public Task SmlParser()
     {
         Check(Hex(Enc(Item.Parse(AllFormats.ToString()))) == Hex(Enc(AllFormats)), "every format survives ToString -> Parse");
@@ -170,6 +192,31 @@ internal sealed partial class Checks
               == Item.L(Item.U2(16, 7), Item.Boolean(true, false, false), Item.A("a\rb"), Item.B(), Item.F4(-150), Item.I1(-1)).ToString(),
               "lenient item: any case, no [n], 0x hex, TRUE/f/0, character codes");
         Check(SecsMessage.Parse("s6f11 w <L>").ToString() == new SecsMessage(6, 11, true, Item.L()).ToString(), "lenient message: lower case, no '.'");
+        Check(Item.Parse("<BL T><".TrimEnd('<')).ToString() == "<BOOLEAN T>" && Item.Parse("<LIST <bl [2] 1 0> <BOOL F> <UINT4 7> <FLOAT8 1.5> <ASCII \"x\"> <BINARY 1> <INT2 -1>>").ToString()
+              == Item.L(Item.Boolean(true, false), Item.Boolean(false), Item.U4(7), Item.F8(1.5), Item.A("x"), Item.B(1), Item.I2(-1)).ToString(), "names of other tools: BL and BOOL for BOOLEAN, LIST, UINT4, FLOAT8, ASCII, BINARY, INT2");
+        var closed = SecsMessage.Parse(ClosedLists);
+        Check(closed.ToString() == SecsMessage.Parse("""S14F1 W <L <A ""> <A "StripMap"> <L <A "STRIP-000001">> <L <L <A "SubstrateType"> <A "Strip"> <U1 0>>> <L <A "MapData">>>""").ToString(),
+              $"lists closed right after their count, W joined to the name, a line with only '_' ({closed.Name}, {closed.ReplyExpected}, {closed.Item!.Count})");
+        Check(Throws<FormatException>(() => Item.Parse("<L [3]>\n  <U1 [1] 0>\n  <L [0]>"), "a closed list with fewer items than its count")?.Message == "SML line 1, column 4: [3] but 2 found"
+              && Item.Parse("<L [2]> <L [1] <U1 1>> <L [1]> <U1 2>").ToString() == Item.L(Item.L(Item.U1(1)), Item.L(Item.U1(2))).ToString(), "the error names the count, and both ways of writing a list mix");
+
+        // XML은 따옴표와 줄바꿈까지 그대로 쓰고, 그대로 읽는다
+        foreach (var (xml, name) in new[]
+        {
+            (Xml, "an E142 map with a declaration and line breaks"),
+            ("<Map Rows=\"4\" Columns=\"5\" Name=\"\"><Row>1</Row></Map>", "numbers right after a quote"),
+            ("<a b=\"> 5 um\"><a/><a c=\"x\">\n</a></a> \n", "'>' in the first value, the same name inside, white space at the end"),
+            ("<a b=\"1\"/>", "a root without content"),
+        })
+        {
+            var item = Item.L(Item.A(xml), Item.A("next"));
+            Check(item.ToString().Contains($"<A [{xml.Length}] \"{xml}\">") && Item.Parse(item.ToString())[0].GetString() == xml && Hex(Enc(Item.Parse(item.ToString()))) == Hex(Enc(item)), $"XML is written as it is and read back: {name}");
+        }
+        Check(Item.Parse($"<A \"{Xml}\">").GetString() == Xml && Item.Parse($"<L <A [5] \"{Xml.Replace("\n", "\r\n")}\"> <U1 1>>") is { Count: 2 } wrongCount && wrongCount[0].GetString() == Xml.Replace("\n", "\r\n"),
+              "XML without a count or with a wrong one ends where its root element ends");
+        Check(Item.Parse("<A \"" + Xml.Replace("\"", "\" 0x22 \"").Replace("\n", "\" 0x0A \"") + "\">").GetString() == Xml, "XML with its quotes written as codes, as before");
+        Check(Item.Parse("<A [13] \"say \"hi\" > ok\">").GetString() == "say \"hi\" > ok" && Item.Parse("<L <A [32] \"SHORT\"> <A [2] \"longer\">>").ToString() == Item.L(Item.A("SHORT"), Item.A("longer")).ToString(),
+              "a count finds the end of a text with quotes, and an old count left in an edited text does no harm");
         Check(Throws<FormatException>(() => Item.Parse("<L\n  <X 1>>"), "rejects unknown format <X>")?.Message.StartsWith("SML line 2, column 4:") == true,
               "error names line and column");
         foreach (var (text, name) in new[]
@@ -177,6 +224,10 @@ internal sealed partial class Checks
             ("<U1 256>", "U1 out of range"),
             ("<U4 1.5>", "fraction in U4"),
             ("<L [2] <U1 1>>", "[2] with one child"),
+            ("<U4 [2] 1>", "[2] with one value"),
+            ("<L [1]> <U1 1> <U1 2>", "an item after a closed list"),
+            ("<A \"a\" b \"c\">", "a word between two strings"),
+            ("<A [2147483647] \"a\" b>", "a huge count"),
             ("<L <A \"x\">", "missing '>'"),
             ("<A \"x>", "unclosed string"),
             ("<A \"한\">", "character wider than one byte"),

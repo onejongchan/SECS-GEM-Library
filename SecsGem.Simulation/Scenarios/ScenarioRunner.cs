@@ -213,19 +213,23 @@ public sealed class ScenarioRunner
             result.Detail = step.Message.Length == 0 ? "보낼 메시지 설정을 고르지 않았습니다" : $"메시지 설정 '{step.Message}'이(가) 없습니다";
             return false;
         }
-        var message = preset.Build(Values(null).Lookup);
+        Inbound? primary = null;
+        if (preset.Function % 2 == 0)
+        {
+            lock (_gate) primary = PrimaryToReply(preset);
+            if (primary == null)
+            {
+                result.Detail = $"회신할 S{preset.Stream}F{(preset.Function == 0 ? "y" : preset.Function - 1)} W 메시지를 아직 받지 않았습니다";
+                return false;
+            }
+        }
+        var message = preset.Build(Values(primary?.Args.Message).Lookup); // 회신이면 {3.1}은 받은 메시지의 항목이다
         result.Message = message.ToString();
         lock (_gate) _stepMessages[step.Id] = message;
 
-        if (message.Function % 2 == 0)
+        if (primary != null)
         {
-            Inbound? primary;
-            lock (_gate) primary = PrimaryToReply(message);
-            if (primary == null)
-            {
-                result.Detail = $"회신할 S{message.Stream}F{(message.Function == 0 ? "y" : message.Function - 1)} W 메시지를 아직 받지 않았습니다";
-                return false;
-            }
+            lock (_gate) primary.Replied = true;
             await primary.Args.ReplyAsync(message).ConfigureAwait(false);
             Append(NewEntry(true, message, "회신 송신", step.Id));
             result.Detail = $"{primary.Args.Message.Name}에 회신";
@@ -417,13 +421,11 @@ public sealed class ScenarioRunner
     }
 
     // 회신할 1차 메시지: 방금 기다려 받은 것, 아니면 아직 회신 안 한 것 중 먼저 온 것
-    private Inbound? PrimaryToReply(SecsMessage reply)
+    private Inbound? PrimaryToReply(MessagePreset reply)
     {
         bool Fits(Inbound i) => i.Held && !i.Replied && i.Args.Message.Stream == reply.Stream
                                 && (reply.Function == 0 || i.Args.Message.Function + 1 == reply.Function);
-        var primary = _lastTaken is { } last && Fits(last) ? last : _inbox.FirstOrDefault(i => i.Taken && Fits(i)) ?? _inbox.FirstOrDefault(Fits);
-        if (primary != null) primary.Replied = true;
-        return primary;
+        return _lastTaken is { } last && Fits(last) ? last : _inbox.FirstOrDefault(i => i.Taken && Fits(i)) ?? _inbox.FirstOrDefault(Fits);
     }
 
     // 시나리오가 회신할 메시지인가: 그 메시지를 기다리는 단계가 없거나, 있으면 그 조건에 맞을 때만 (다른 CEID의 S6F11 등은 바로 자동 회신)

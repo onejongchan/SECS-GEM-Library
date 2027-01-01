@@ -136,9 +136,15 @@ public sealed class Item
         sml.Append('>');
     }
 
-    // 따옴표와 제어 문자(줄바꿈 등)는 따옴표 밖에 0x0D처럼 쓴다 — 로그 줄이 안 깨지고 Parse로 그대로 돌아온다
+    // 따옴표와 제어 문자(줄바꿈 등)는 따옴표 밖에 0x0D처럼 쓴다 — 로그 줄이 안 깨지고 Parse로 그대로 돌아온다.
+    // XML(맵 데이터 등)은 따옴표가 많아 그렇게 쓰면 읽을 수 없으므로, 글자 수를 적고 그대로 쓴다 (이것도 Parse로 돌아온다)
     private static void AppendText(StringBuilder sml, string text)
     {
+        if (SmlReader.IsXml(text))
+        {
+            sml.Append(" [").Append(text.Length).Append("] \"").Append(text).Append('"');
+            return;
+        }
         if (text.Length == 0) sml.Append(" \"\"");
         bool quoted = false;
         foreach (char c in text)

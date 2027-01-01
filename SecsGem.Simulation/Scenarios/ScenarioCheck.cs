@@ -56,7 +56,7 @@ public static class ScenarioCheck
                     else if (preset == null) Add($"메시지 설정 '{step.Message}'이(가) 없습니다");
                     else
                     {
-                        CheckNames(Values(preset.Body), hasMessage: false);
+                        CheckNames(Values(preset.Body), hasMessage: preset.Function % 2 == 0); // 회신이면 {3.1}은 받은 메시지의 항목이다
                         var specs = MessageCatalog.All.Where(spec => spec.Message.Stream == preset.Stream && spec.Message.Function == preset.Function).ToList(); // S1F13은 양쪽이 보내고 본문만 다르다
                         if (preset.Function % 2 == 1 && specs.Count > 0 && !specs.Exists(spec => spec.IsSentBy(scenario.Role == ScenarioRole.Equipment)))
                             Add($"{preset.Id}은(는) 보통 {(scenario.Role == ScenarioRole.Host ? "장비" : "호스트")}가 보내는 메시지입니다");

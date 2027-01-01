@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace SecsGem.Simulation.Scenarios;
@@ -8,7 +9,7 @@ namespace SecsGem.Simulation.Scenarios;
 public static class ScenarioText
 {
     private static readonly Regex Placeholder = new(@"\{([^{}]+)\}", RegexOptions.Compiled);
-    private static readonly Regex ItemPath = new(@"^\d+(\.\d+)*$", RegexOptions.Compiled);
+    private static readonly Regex ItemPath = new(@"^\d+(\.\d+)*(\.[A-Za-z].*)?$", RegexOptions.Compiled);
     private static readonly Regex MessageName = new(@"^\s*S(\d{1,3})F(\d{1,3})(\s+W)?\s*$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex Arithmetic = new(@"^[\d\s.+\-*/()]+$", RegexOptions.Compiled);
 
@@ -24,7 +25,7 @@ public static class ScenarioText
     internal static string RenameSteps(string text, Func<string, string> map) => Placeholder.Replace(text, match =>
         match.Value.IndexOf(':') is > 1 and var colon ? "{" + map(match.Value[1..colon].Trim()) + match.Value[colon..] : match.Value);
 
-    /// <summary>"3.1.2"처럼 메시지 항목 경로인가.</summary>
+    /// <summary>"3.1.2"처럼 메시지 항목 경로인가. 맵 XML이 든 항목이면 뒤에 그 맵의 값을 붙일 수 있다 (예: 1.1.2.1.2.Good).</summary>
     public static bool IsPath(string name) => ItemPath.IsMatch(name);
 
     /// <summary>"S6F11"(뒤에 W가 있어도 됨)을 읽는다.</summary>
@@ -35,10 +36,11 @@ public static class ScenarioText
         return match.Success && byte.TryParse(match.Groups[1].Value, out stream) && stream <= 127 && byte.TryParse(match.Groups[2].Value, out function);
     }
 
-    /// <summary>경로의 아이템. "0"은 본문 전체, "3.1.2"는 1부터 센 L 안의 순서. 본문이 L이 아니면 "1"도 본문. 없으면 null.</summary>
+    /// <summary>경로의 아이템. "0"은 본문 전체, "3.1.2"는 1부터 센 L 안의 순서, "3.1.2.Good"은 그 항목에 든 맵의 값. 본문이 L이 아니면 "1"도 본문. 없으면 null.</summary>
     public static Item? Find(Item? root, string path)
     {
-        if (root == null || !IsPath(path)) return null;
+        if (root == null || ItemPath.Match(path) is not { Success: true } match) return null;
+        if (match.Groups[2] is { Success: true } name) return SubstrateMap.Find(Find(root, path[..name.Index]))?.Value(name.Value[1..]);
         if (path == "0") return root;
         if (root.Format != SecsFormat.L) return path == "1" ? root : null;
         var item = root;
@@ -56,6 +58,10 @@ public static class ScenarioText
         if (root == null) return Enumerable.Empty<(string, Item)>();
         return root.Format == SecsFormat.L ? Children(root, "") : new[] { ("0", root) };
     }
+
+    /// <summary>본문의 모든 항목. 맵 XML이 든 항목 뒤에는 그 맵의 값들도 (경로는 3.1.2.Good처럼).</summary>
+    public static IEnumerable<(string Path, Item Item)> WalkMaps(Item? root) =>
+        Walk(root).SelectMany(x => (SubstrateMap.Find(x.Item)?.Values() ?? Enumerable.Empty<(string Name, Item Value)>()).Select(v => ($"{x.Path}.{v.Name}", v.Value)).Prepend(x));
 
     /// <summary>
     /// 두 본문에서 다른 항목들과 경로 (한쪽에만 있으면 다른 쪽은 null). 형식만 달라도 다르다.
@@ -86,13 +92,33 @@ public static class ScenarioText
         _ => Join(item.GetValues<decimal>()), // B, I1~I8, U1~U8: decimal은 모든 정수를 정확히 담는다
     };
 
-    /// <summary>로그 한 줄 요약: 값이 있는 항목을 ", "로 잇는다. 회신 코드와 S9 오류 보고는 뜻을 쓴다.</summary>
+    /// <summary>로그 한 줄 요약: 값이 있는 항목을 ", "로 잇는다. 회신 코드와 S9 오류 보고는 뜻을, 맵 XML은 크기와 양품 수를 쓴다.</summary>
     public static string Summary(SecsMessage message)
     {
         if (ReplyCode.DescribeError(message) is { Length: > 0 } error) return error;
-        var text = string.Join(", ", Walk(message.Item).Where(x => x.Item.Format != SecsFormat.L)
-            .Select(x => ReplyCode.Describe(message, x.Path) is { Length: > 0 } code ? code : ValueText(x.Item)).Where(value => value.Length > 0));
-        return text.Length > 80 ? text[..79] + "…" : text;
+        var text = new StringBuilder();
+        foreach (var (path, item) in Walk(message.Item))
+        {
+            if (item.Format == SecsFormat.L) continue;
+            var value = ReplyCode.Describe(message, path) is { Length: > 0 } code ? code : SubstrateMap.Find(item)?.Summary ?? ValueText(item);
+            if (value.Length > 0) text.Append(text.Length > 0 ? ", " : "").Append(value);
+            if (text.Length > 80) return text.ToString(0, 79) + "…";
+        }
+        return text.ToString();
+    }
+
+    /// <summary>화면에 보일 글: 1,000줄, 모두 5만 글자까지. 값이 5,000개인 메시지는 25,000줄이고 300 x 300 맵은 37만 글자라 그대로 두면 볼 때마다 화면이 멈춘다.</summary>
+    /// <param name="rest">줄인 것을 볼 수 있는 곳. 예: 로그 파일에는 모두 있습니다</param>
+    public static string Shorten(string text, string rest = "")
+    {
+        const int MaxRows = 1000, MaxLength = 50_000;
+        var rows = text.Split('\n'); // 받은 XML의 줄바꿈은 \n뿐일 수 있다
+        var shown = rows.Take(MaxRows).Select(row => row.TrimEnd('\r')).ToArray();
+        int columns = shown.Sum(row => row.Length) > MaxLength ? Math.Max(100, MaxLength / shown.Length) : int.MaxValue;
+        if (rows.Length == shown.Length && columns == int.MaxValue) return text;
+        var lines = shown.Select(row => row.Length > columns ? $"{row[..columns]} ... 뒤의 {row.Length - columns:N0}자를 줄임" : row);
+        string note = rows.Length > shown.Length ? $"뒤의 {rows.Length - shown.Length:N0}줄을 줄임" : "긴 줄을 줄임";
+        return string.Join(Environment.NewLine, lines.Append($"... {note}{(rest.Length > 0 ? $" ({rest})" : "")}"));
     }
 
     public static string Symbol(CompareOp op) => op switch

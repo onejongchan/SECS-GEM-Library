@@ -4,7 +4,7 @@ namespace SecsGem.Simulation.Scenarios;
 
 /// <summary>
 /// 통신 로그에서 고른 메시지를 같은 순서로 되풀이하는 시나리오. 이쪽(role)이 보낸 것은 보내고 회신을 확인하며, 상대가 보낸 것은 CEID 등이 같은 메시지를 기다린다.
-/// 원격 명령의 파라미터(LOTID 등)와 PPID는 변수가 되고, 다른 메시지에 같은 값이 있으면 그 변수를 쓴다.
+/// 원격 명령의 파라미터(LOTID 등), PPID, S14의 OBJID(Strip ID)는 변수가 되고, 다른 메시지에 같은 값이 있으면 그 변수를 쓴다.
 /// 실패했을 때의 갈래와 지연은 만들지 않는다: 하나라도 다르면 그 단계에서 FAIL로 끝난다.
 /// </summary>
 public sealed class LogScenario
@@ -106,6 +106,7 @@ public sealed class LogScenario
         (5, 1) => ("ALID", "2"),
         (6, 1) => ("TRID", "1"),
         (6, 3) or (6, 11) or (6, 13) => ("CEID", "2"),
+        (14, 1) or (14, 3) => ("OBJTYPE", "2"),
         _ => null,
     };
 
@@ -186,6 +187,8 @@ public sealed class LogScenario
         {
             var item = path.Split('.').Aggregate(preset.Body!, (at, part) => part == "0" ? at : at.Items[int.Parse(part) - 1]);
             if (Known(name, value) is { } variable) item.Value = $"{{{variable}}}";
+            else if (SmlReader.IsXml(value)) // 맵 XML 안의 Strip ID
+                item.Value = _values.Where(v => v.Value.Length >= LongEnough).Aggregate(value, (xml, v) => xml.Replace($"\"{v.Value}\"", $"\"{{{v.Variable}}}\""));
             else if (name.Length > 0)
             {
                 item.Value = $"{{{NewVariable(name, value)}}}";
@@ -208,10 +211,12 @@ public sealed class LogScenario
     {
         var parameter = (message.Stream, message.Function) switch { (2, 41) => @"^2\.\d+\.2$", (2, 49) => @"^4\.\d+\.2$", _ => null };
         var recipe = (message.Stream, message.Function) switch { (7, 1) or (7, 3) or (7, 6) or (7, 23) or (7, 26) => "1", (7, 5) or (7, 25) => "0", _ => null };
+        bool hasObjects = message is { Stream: 14, Function: 1 or 3 };
         foreach (var (path, item) in ScenarioText.Walk(message.Item))
         {
             if (item.Format == SecsFormat.L) continue;
             var name = path == recipe ? "PPID"
+                : hasObjects && Regex.IsMatch(path, @"^3\.\d+$") ? "OBJID"
                 : parameter != null && Regex.IsMatch(path, parameter) && ScenarioText.Find(message.Item, path[..^1] + "1") is { } label ? ScenarioText.ValueText(label).Trim() : "";
             bool text = item.Format is SecsFormat.A or SecsFormat.J or SecsFormat.C2;
             if (name.Length == 0 && !text) continue;

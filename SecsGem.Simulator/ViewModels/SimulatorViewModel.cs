@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using log4net;
 using SecsGem.Simulation;
+using SecsGem.Simulation.Scenarios;
 
 namespace SecsGem.Simulator.ViewModels;
 
@@ -159,7 +160,7 @@ public sealed partial class SimulatorViewModel : ObservableObject
     {
         if (_connection is not { } connection) return;
         SecsMessage message;
-        try { message = SecsMessage.Parse(SendText); }
+        try { message = CommLog.ReadMessage(SendText); }
         catch (FormatException ex)
         {
             Logger.Warn($"보내지 않음: {ex.Message}");

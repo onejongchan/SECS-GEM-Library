@@ -5,8 +5,8 @@ using SecsGem.Simulation.Lots;
 namespace SecsGem.Simulation;
 
 /// <summary>
-/// 가상 호스트: 장비가 먼저 보내는 표준 메시지에 회신한다 — S1F1, S1F13, S2F17, S5F1, S6F1, S6F11, S7F1·F3·F5, S10F1, S12F1·F3·F5·F9·F15.
-/// 장비가 올린 PP(S7F3)와 Map(S12F9)은 메모리에 두었다가 S7F5, S12F15로 돌려준다.
+/// 가상 호스트: 장비가 먼저 보내는 표준 메시지에 회신한다 — S1F1, S1F13, S2F17, S5F1, S6F1, S6F11, S7F1·F3·F5, S10F1, S12F1·F3·F5·F9·F15, S14F1·F3.
+/// 장비가 올린 PP(S7F3)와 Map(S12F9, S14F3)은 메모리에 두었다가 S7F5, S12F15, S14F1로 돌려준다.
 /// </summary>
 public sealed class VirtualHost
 {
@@ -15,6 +15,7 @@ public sealed class VirtualHost
     private readonly Dictionary<string, Item> _programs = new();
     private readonly Dictionary<string, StripMap> _stored = new();
     private readonly MapServer _maps;
+    private readonly ObjectStore _objects = new();
 
     public VirtualHost() => _maps = new MapServer("1", _ => true, _stored.GetValueOrDefault, (mid, map) => _stored[mid] = map);
 
@@ -47,6 +48,7 @@ public sealed class VirtualHost
                 Log.Debug($"터미널 {body[0].GetValue<byte>()}: {body[1].GetString()}");
                 return Item.B(0); // ACKC10 0
             case (12, _): return _maps.Answer(m, out _)?.Item;
+            case (14, _): return _objects.Respond(m);
             default: return null;
         }
     }

@@ -28,7 +28,7 @@ public sealed class SecsMessage
     public string Name => $"S{Stream}F{Function}";
 
     /// <summary>
-    /// SML 텍스트를 읽는다. 예: <c>SecsMessage.Parse("S1F3 W &lt;L &lt;U4 1001&gt;&gt;.")</c> — 끝의 '.'은 생략할 수 있다.
+    /// SML 텍스트를 읽는다. 예: <c>SecsMessage.Parse("S1F3 W &lt;L &lt;U4 1001&gt;&gt;.")</c> — 끝의 '.'은 생략할 수 있고 W는 S1F3W처럼 붙여도 된다.
     /// 틀리면 줄·칸 번호가 든 <see cref="FormatException"/>.
     /// </summary>
     public static SecsMessage Parse(string sml) => SmlReader.ReadMessage(sml);

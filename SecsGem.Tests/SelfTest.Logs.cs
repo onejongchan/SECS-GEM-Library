@@ -102,6 +102,40 @@ internal sealed partial class Checks
         S1F17 W .
         """;
 
+    // 장비 드라이버의 로그: 시각 뒤가 ':'이고, 이름 뒤에 Primary/Secondary, outgoing/incoming과 tkx(트랜잭션 번호)가 온다. 목록은 개수 뒤에서 바로 닫는다
+    private const string DriverLog = """
+        23:06:50:166:  [0] S14F1W Primary outgoing len=90  tkx=256 status= status okay or ready
+                      _
+                      <L  [5]>
+                          <A  [0] "">
+                          <A  [8] "StripMap">
+                          <L  [1]>
+                              <A  [12] "STRIP-000001">
+                          <L  [1]>
+                              <L  [3]>
+                                  <A  [13] "SubstrateType">
+                                  <A  [5] "Strip">
+                                  <U1 [1] 0>
+                          <L  [1]>
+                              <A  [7] "MapData">
+
+        23:06:50:171:  [0] S2F42  Secondary outgoing len=7  tkx=192 status= status okay or ready
+
+        23:06:50:245:  [0] S14F2  Secondary incoming len=229  tkx=256 status= activity detected on secs device (99982/1020)
+                      _
+                      <L  [2]>
+                        <L  [1]>
+                          <L  [2]>
+                            <A  [12] "STRIP-000001">
+                            <L  [1]>
+                              <L  [2]>
+                                <A  [7] "MapData">
+                                <A  [999] "<?xml version="1.0" ?> <MapData xmlns="urn:semi-org:xsd.E142-1.V1005.SubstrateMap"> <Layouts></Layouts> </MapData>">
+                        <L  [2]>
+                          <U1 [1] 0>
+                          <L  [0]>
+        """;
+
     public Task CommLogs()
     {
         // 1차 메시지마다 한 줄: 방향(H>E), 시각, System Bytes, 메시지 => 회신
@@ -167,6 +201,17 @@ internal sealed partial class Checks
             S7F5 W <A "PP001">
             """, null,
             """H>E   S2F41 W <L [2] <A "START"> <L [0]> >. => -""", "E>H   S6F11 W <L [3] <U4 1> <U4 2> <L [0]> >. => -", """E>H   S1F13 W <L [2] <A "EQP"> <A "1"> >. => -""", """?   S7F5 W <A "PP001">. => -""");
+
+        var driver = Expect("a driver log: lists closed after their count, the transaction number tkx, an XML text with its quotes", DriverLog, ScenarioRole.Equipment,
+            """E>H 23:06:50.166 256 S14F1 W <L [5] <A ""> <A "StripMap"> <L [1] <A "STRIP-000001"> > <L [1] <L [3] <A "SubstrateType"> <A "Strip"> <U1 0> > > <L [1] <A "MapData"> > >. => """
+            + """S14F2 <L [2] <L [1] <L [2] <A "STRIP-000001"> <L [1] <L [2] <A "MapData"> <A [114] "<?xml version="1.0" ?> <MapData xmlns="urn:semi-org:xsd.E142-1.V1005.SubstrateMap"> <Layouts></Layouts> </MapData>"> > > > > <L [2] <U1 0> <L [0]> > >.""");
+        Check(driver is { MessageCount: 3, LoneReplies: 1 }, $"a message whose body is not in the log ({driver.MessageCount}, {driver.LoneReplies})");
+        var parts = DriverLog.Split("\n\n").Select(part => part.Trim('\r', '\n')).ToArray();
+        Check(CommLog.ReadMessage(parts[0]).ToString() == SecsMessage.Parse(ClosedLists).ToString() && CommLog.ReadMessage(parts[^1]) is { Name: "S14F2", ReplyExpected: false, Item.Count: 2 }
+              && CommLog.ReadMessage(parts[0][parts[0].IndexOf("S14F1W", StringComparison.Ordinal)..]).ReplyExpected && CommLog.ReadMessage("S1F1 W") is { Name: "S1F1", ReplyExpected: true },
+              "one entry copied from a log is read as a message, with or without its time");
+        foreach (var text in new[] { "S1F3 V <L>", "S1F3 W <L <U4 1>> and more", "nothing", "10:00:01 SEND S1F3 W <L <X9 1>>" })
+            Throws<FormatException>(() => CommLog.ReadMessage(text), $"but a mistake in typed SML is told: {text}");
 
         var korean = CommLog.Read(new[] { "S5F1 W <L <B 0x81> <U4 7> <A [6] '정상'>>\nS5F1 W <L <B 0x81> <U4 7> <A [4] '정상'>>\n１０:00:00 S10F1 W <L <B 0> <C2 \"정상\">>" }).Primaries.Select(m => m.Message.Item![m.Message.Item!.Count - 1]).ToList();
         Check(korean.Count == 3 && Hex(Enc(korean[0])) == "4106ECA095EC8381" && Hex(Enc(korean[1])) == "4104C1A4BBF3" && korean[2].GetString() == "정상", "Korean in <A> becomes the bytes the length tells, UTF-8 or CP949");

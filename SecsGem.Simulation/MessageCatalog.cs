@@ -1,3 +1,5 @@
+using SecsGem.Simulation.Scenarios;
+
 namespace SecsGem.Simulation;
 
 /// <summary>메시지를 보내는 쪽.</summary>
@@ -8,7 +10,7 @@ public enum MessageDirection
     Both,
 }
 
-/// <summary>표준 1차 메시지 하나(SEMI E5). 템플릿의 ID·이름은 가상 장비(<see cref="VirtualEquipment"/>)에 있는 값이다.</summary>
+/// <summary>표준 메시지 하나(SEMI E5). 템플릿의 ID·이름은 가상 장비(<see cref="VirtualEquipment"/>)에 있는 값이다.</summary>
 public sealed class MessageSpec
 {
     internal MessageSpec(MessageDirection direction, string name, string description, string sml)
@@ -52,6 +54,9 @@ public sealed class MessageSpec
 /// </summary>
 public static class MessageCatalog
 {
+    private const string MapId = "STRIP-000001";
+
+    /// <summary>1차 메시지들.</summary>
     public static IReadOnlyList<MessageSpec> All { get; } = new[]
     {
         // S1 Equipment Status
@@ -113,7 +118,9 @@ public static class MessageCatalog
         Equipment("Map Data Send Type 2", "Map 올리기 <L MID IDTYP STRP BINLT>. BINLT는 S12F1의 ROWCT x COLCT칸을 한 줄로 이은 Bin 코드다. → S12F10 MDACK 0 = 수락, 1 = 형식 오류, 2 = 없는 ID", """S12F9 W <L <A "STRIP-001"> <B 0> <I2 0 0> <A "111111X1">>"""),
         Equipment("Map Data Request Type 2", "Map 받기 <L MID IDTYP>. → S12F16 <L MID IDTYP STRP BINLT>, 없으면 빈 <L>", """S12F15 W <L <A "STRIP-001"> <B 0>>"""),
 
-        // S14 Object Services (E39)
+        // S14 Object Services (E39). StripMap은 맵을 주고받는 오브젝트다 (G84): MapData 속성에 E142나 G85 XML을 싣는다
+        Equipment("GetAttr Request, StripMap", "맵 요청 <L OBJSPEC OBJTYPE <L OBJID...> <L <L ATTRID ATTRDATA ATTRRELN>...> <L ATTRID...>>. OBJID는 Strip ID, ATTRID MapData는 맵 XML. 가상 호스트에는 S14F3으로 올린 맵이 있다. → S14F2 <L <L <L OBJID <L <L ATTRID ATTRDATA>...>>...> <L OBJACK <L <L ERRCODE ERRTEXT>...>>>, 없는 맵이면 OBJACK 1", $"""S14F1 W <L <A ""> <A "StripMap"> <L <A "{MapId}">> <L <L <A "SubstrateType"> <A "Strip"> <U1 0>>> <L <A "MapData">>>"""),
+        Equipment("SetAttr Request, StripMap", "맵 올리기 <L OBJSPEC OBJTYPE <L OBJID...> <L <L ATTRID ATTRDATA>...>>. 가상 호스트는 받은 맵을 두었다가 S14F1에 돌려준다. → S14F4 (S14F2와 같은 구조)", $"""S14F3 W <L <A ""> <A "StripMap"> <L <A "{MapId}">> <L <L <A "MapData"> <A "{MapXml(MapFormat.E142, "Integer2", MapId)}">>>>"""),
         Host("GetAttr Request", "오브젝트 속성 <L OBJSPEC OBJTYPE <L OBJID...> <L <L ATTRID ATTRDATA ATTRRELN>...> <L ATTRID...>>. OBJSPEC \"\" = 장비, OBJID·ATTRID 목록이 비면 전체. 종류: Carrier, Substrate, ControlJob. → S14F2 <L <L <L OBJID <L <L ATTRID ATTRDATA>...>>...> <L OBJACK <L <L ERRCODE ERRTEXT>...>>>", """S14F1 W <L <A ""> <A "Carrier"> <L> <L> <L <A "Capacity"> <A "SubstrateCount"> <A "Usage">>>"""),
         Host("SetAttr Request", "속성 변경 <L OBJSPEC OBJTYPE <L OBJID...> <L <L ATTRID ATTRDATA>...>>. 읽기 전용이면 ERRCODE 5. → S14F4", """S14F3 W <L <A ""> <A "Carrier"> <L <A "CARRIER-01">> <L <L <A "Usage"> <A "TEST">>>>"""),
         Host("GetType Request", "오브젝트 종류 목록. → S14F6 <L <L OBJTYPE...> <L OBJACK <L errors>>>", """S14F5 W <A "">"""),
@@ -121,6 +128,33 @@ public static class MessageCatalog
         Host("Create Object Request", "오브젝트 생성 <L OBJSPEC OBJTYPE <L <L ATTRID ATTRDATA>...>>. ControlJob만, ObjID 필수. → S14F10 <L OBJSPEC <L attrs> <L OBJACK <L errors>>>, ERRCODE 11 = 이미 있는 ID", """S14F9 W <L <A ""> <A "ControlJob"> <L <L <A "ObjID"> <A "CJ-001">> <L <A "ProcessOrderMgmt"> <U1 1>>>>"""),
         Host("Delete Object Request", "오브젝트 삭제 <L OBJSPEC <L>>, OBJSPEC = 종류:ID. → S14F12 <L OBJACK <L errors>>, ERRCODE 3 = 없는 오브젝트", """S14F11 W <L <A "ControlJob:CJ-001"> <L>>"""),
     };
+
+    /// <summary>
+    /// 메시지 설정을 만들 때 고르는 회신. {3.1}은 받은 메시지의 항목(물은 ID)이라, 자동 회신과 시나리오의 회신 단계에서 그 ID로 채워진다.
+    /// 다른 회신은 프로그램이 알아서 하므로 여기 두지 않는다.
+    /// </summary>
+    public static IReadOnlyList<MessageSpec> Replies { get; } = new[]
+    {
+        Host("GetAttr Data, StripMap E142", "맵 보내기, S14F1의 회신. MapData의 XML은 SEMI E142 형식이다", MapReply(MapXml(MapFormat.E142, "Integer2", "{3.1}"))),
+        Host("GetAttr Data, StripMap G85", "맵 보내기, S14F1의 회신. MapData의 XML은 SEMI G85 형식이다", MapReply(MapXml(MapFormat.G85, "Ascii", "{3.1}"))),
+        Host("GetAttr Data, 없는 맵", "S14F1의 회신. OBJACK 1 = 오류, ERRCODE 3 = 없는 오브젝트", """S14F2 <L <L> <L <U1 1> <L <L <U4 3> <A "Unknown StripMap {3.1}">>>>>"""),
+        Host("SetAttr Data, StripMap", "올린 맵을 받았다는 S14F3의 회신. OBJACK 0 = 성공, 1 = 오류", """S14F4 <L <L <L <A "{3.1}"> <L>>> <L <U1 0> <L>>>"""),
+    };
+
+    /// <summary>이 메시지의 보기. 회신이면 표준 요청에 답한 것이다. 목록에 없으면 null.</summary>
+    /// <param name="fromEquipment">장비가 보내는 메시지인가. S14F1처럼 양쪽이 보내면 본문이 다르다.</param>
+    public static SecsMessage? Sample(byte stream, byte function, bool fromEquipment)
+    {
+        SecsMessage? Find(IEnumerable<MessageSpec> specs, int f, bool equipment) => specs.Where(spec => spec.Message.Stream == stream && spec.Message.Function == f).OrderByDescending(spec => spec.IsSentBy(equipment)).FirstOrDefault()?.Message;
+        if (function % 2 == 1) return Find(All, function, fromEquipment);
+        if (Find(Replies.Where(spec => spec.IsSentBy(fromEquipment)), function, fromEquipment) is not { } reply) return null;
+        var request = Find(All, function - 1, !fromEquipment)?.Item;
+        return MessagePreset.From("", reply).Build(path => ScenarioText.Find(request, path) is { } item ? ScenarioText.ValueText(item) : null);
+    }
+
+    private static string MapXml(MapFormat format, string binType, string id) => SubstrateMap.Create(format, binType, "Strip", id, 5, 20).ToString();
+
+    private static string MapReply(string xml) => $$"""S14F2 <L <L <L <A "{3.1}"> <L <L <A "MapData"> <A "{{xml}}">>>>> <L <U1 0> <L>>>""";
 
     public static string StreamName(byte stream) => stream switch
     {

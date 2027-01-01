@@ -39,6 +39,9 @@ internal sealed partial class Checks
             ("a step that sets the clock", m => m.Commands[1].Steps[0].Target = 1, "RCMD PAUSE: 1단계: VID 1은(는) 스스로 채우는 값이라 넣을 수 없습니다"),
             ("a name that is neither a parameter nor a variable", m => m.Commands[0].Steps[0].Value = "{LOT}", "RCMD START: 1단계: {LOT}이라는 CPNAME이나 변수가 없습니다"),
             ("an endless loop that never waits", m => m.Commands[1].Steps.Add(new() { Action = EquipmentAction.Repeat, Target = 1 }), "RCMD PAUSE: 3단계: 끝없이 되풀이하려면 그 사이에 기다리는 단계가 있어야 합니다"),
+            ("a message that is a reply", m => m.Commands[1].Steps.Add(new() { Action = EquipmentAction.Send, Value = "S14F2 <L>" }), "RCMD PAUSE: 3단계: F2은(는) 회신입니다. 1차 메시지를 넣으세요"),
+            ("a message with a mistake", m => m.Commands[0].Steps.Insert(0, new() { Action = EquipmentAction.Send, Value = "S14F1 W <L <A \"{LOTID}\"> <U4 {8:0}> <X 1>>" }), "RCMD START: 1단계: SML line 1, column 38: "),
+            ("an item of a reply without the message before it", m => m.Commands[1].Steps[0].Value = "{2.1}", "RCMD PAUSE: 1단계: {2.1}: 앞에 메시지를 보내는 단계가 없습니다"),
             ("a recipe in a format E5 does not allow", m => m.Recipes[0].Body = "<L>", "PPID PP001: PPBODY must be B, A, I or U, not L"),
             ("a reply that does not fit", m => m.Replies.Add(new() { Message = "S3F17", Reply = "S3F20 <L>" }), "S3F17의 회신은 S3F18, S3F0이나 S9입니다 (S3F20)"),
             ("an ID format that is too small", m => m.IdFormat = SecsFormat.U1, "ID 형식 U1: 310은(는) U1에 들어가지 않는 번호입니다"),
@@ -166,6 +169,15 @@ internal sealed partial class Checks
             new() { Name = "ALARM", Steps = { Step(EquipmentAction.SetAlarm, 7), Step(EquipmentAction.SetAlarm, 8), Step(EquipmentAction.ClearAlarm, 7) } },
             new() { Name = "BUSY", Hcack = "6", Steps = { Step(EquipmentAction.Report, 20) } },
             new() { Name = "SPIN", Steps = { Step(EquipmentAction.Set, 11, "={11}+1"), Step(EquipmentAction.Repeat, 1, "100000") } },
+            new()
+            {
+                Name = "MAP", Params = "STRIP",
+                Steps =
+                {
+                    Step(EquipmentAction.Send, 0, """S14F1 W <L <A ""> <A "StripMap"> <L <A "{STRIP}">> <L> <L <A "MapData">>>"""),
+                    Step(EquipmentAction.Set, 10, "{1.1.2.1.2.Id}"), Step(EquipmentAction.Set, 11, "{1.1.2.1.2.Good}"), Step(EquipmentAction.Set, 12, "={2.1:0}+1"), Step(EquipmentAction.Report, 20),
+                },
+            },
             new() { Name = "BAD", Steps = { Step(EquipmentAction.Set, 11, "{X}{12}"), Step(EquipmentAction.Report, 20) } },
         };
         model.Replies = new()
@@ -202,6 +214,14 @@ internal sealed partial class Checks
         catch (OperationCanceledException) { silent = true; }
         Check(silent, "and an empty one does not answer at all");
         Check(await AskText(gem, "S2F33 W <A \"x\">") == "S9F7" && await AskText(gem, "S2F41 W") == "S9F7", "a body of the wrong shape -> S9F7");
+
+        // 명령을 받고 맵을 요청한다: 회신의 항목과 맵의 값을 변수에 넣고, 회신이 온 다음에 이어서 한다
+        await gem.Equipment.SendAsync(MessageCatalog.Sample(14, 3, fromEquipment: true)!);
+        int before = EventsOf(gem).Length; // VID 12를 바꾸면 CEID 22도 난다
+        Check(await AskText(gem, """S2F41 W <L <A "MAP"> <L <L <A "STRIP"> <A "STRIP-000001">>>>""") == "S2F42 <L [2] <B 0x04> <L [0]> >" && await WaitUntil(() => EventsOf(gem).Length == before + 2) && EventsOf(gem)[^1] == "20 STRIP-000001 100" && gem.Virtual.Value(12) == "1",
+              $"a step asks the host for a map with S14F1; the steps after the reply use its items and the values of the map ({EventsOf(gem)[^1]})");
+        await AskText(gem, """S2F41 W <L <A "MAP"> <L <L <A "STRIP"> <A "STRIP-9">>>>""");
+        Check(await WaitUntil(() => EventsOf(gem).Length == before + 4) && EventsOf(gem)[^1] == "20  0" && gem.Virtual.Value(12) == "2", $"a host without that map answers OBJACK 1 ({EventsOf(gem)[^1]})");
 
         string text = "";
         gem.Virtual.TerminalMessage += t => text = t;
